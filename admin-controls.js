@@ -171,7 +171,7 @@ async function saveSettings(showNotice) {
   const nextAdminPass = document.getElementById("setAdminPass").value.trim() || oldAdminPass;
   if (nextAdminPass !== oldAdminPass) {
     const passwordSaved = await firebaseCloud.updateAdminPassword(nextAdminPass);
-    if (!passwordSaved) {
+    if (!passwordSaved && sessionStorage.getItem("wesam_auth_local") !== "1") {
       alert("تعذر تحديث كلمة مرور الإدارة في مستند private/admin؛ لم تُحفظ الإعدادات.");
       document.getElementById("setAdminPass").value = oldAdminPass;
       return;
@@ -187,7 +187,9 @@ async function saveSettings(showNotice) {
   s.trackingEnabled = document.getElementById("setTrackingEnabled").checked;
   store = saveStoreData(store);
   renderAll();
-  if (showNotice === true) alert("تم حفظ الإعدادات ومزامنتها مع واجهة المتجر.");
+  if (showNotice === true) alert(sessionStorage.getItem("wesam_auth_local") === "1"
+    ? "تم حفظ الإعدادات محلياً فقط؛ سجّل الدخول السحابي لمزامنتها."
+    : "تم حفظ الإعدادات ومزامنتها مع واجهة المتجر.");
 }
 
 function updateOrderStatus(orderIndex, status) {
@@ -196,7 +198,7 @@ function updateOrderStatus(orderIndex, status) {
   order.status = status;
   order.isNew = false;
   store = saveStoreData(store);
-  firebaseCloud.updateOrder(order).then(function (ok) {
+  if (sessionStorage.getItem("wesam_auth_local") !== "1") firebaseCloud.updateOrder(order).then(function (ok) {
     if (!ok) alert("تعذر تحديث حالة الطلب في Firestore. تحقق من صلاحية UID الإدارة.");
   });
   renderOrders();
@@ -205,7 +207,11 @@ function updateOrderStatus(orderIndex, status) {
 function markOrdersViewed() {
   let changed = false;
   (store.orders || []).forEach(function (order) {
-    if (order.isNew === true) { order.isNew = false; changed = true; firebaseCloud.updateOrder(order); }
+    if (order.isNew === true) {
+      order.isNew = false;
+      changed = true;
+      if (sessionStorage.getItem("wesam_auth_local") !== "1") firebaseCloud.updateOrder(order);
+    }
   });
   if (changed) store = saveStoreData(store);
   renderOrders();

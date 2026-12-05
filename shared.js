@@ -120,6 +120,7 @@ function saveStoreData(data) {
 // Firebase anonymous sessions: Firestore rules decide which UID is the owner.
 window.firebaseCloud = (function () {
   let api = null, db = null, auth = null, started = false, owner = false, orderListenerStarted = false, initPromise = null;
+  let storeUnsubscribe = null, ordersUnsubscribe = null;
   let storeWriteQueue = Promise.resolve();
   let onStore = null, onOrders = null;
   const cloudStoreRef = () => api.doc(db, "store", "main");
@@ -133,7 +134,7 @@ window.firebaseCloud = (function () {
   function listenOrders() {
     if (!owner || !onOrders || orderListenerStarted) return;
     orderListenerStarted = true;
-    api.onSnapshot(api.collection(db, "orders"), snapshot => {
+    ordersUnsubscribe = api.onSnapshot(api.collection(db, "orders"), snapshot => {
       const current = getStoreData();
       current.orders = snapshot.docs.map(d => {
         const raw = d.data();
@@ -177,7 +178,7 @@ window.firebaseCloud = (function () {
       }
       if (!started) {
         started = true;
-        api.onSnapshot(cloudStoreRef(), snap => {
+        storeUnsubscribe = api.onSnapshot(cloudStoreRef(), snap => {
           if (!snap.exists()) return;
           const local = getStoreData(), cloud = snap.data();
           const merged = normalizeStoreData({ ...local, ...cloud, orders: local.orders,
@@ -200,6 +201,11 @@ window.firebaseCloud = (function () {
   return {
     initialize,
     isAdmin: () => owner,
+    useLocalMode() {
+      owner = false;
+      if (ordersUnsubscribe) { ordersUnsubscribe(); ordersUnsubscribe = null; orderListenerStarted = false; }
+      if (storeUnsubscribe) { storeUnsubscribe(); storeUnsubscribe = null; started = false; }
+    },
     uid: () => auth && auth.currentUser ? auth.currentUser.uid : "",
     setListeners(storeCallback, ordersCallback) { onStore = storeCallback; onOrders = ordersCallback; listenOrders(); },
     async verifyAdminPassword(password) {

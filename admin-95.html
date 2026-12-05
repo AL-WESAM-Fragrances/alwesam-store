@@ -176,16 +176,28 @@
 
     async function checkLogin() {
       const password = document.getElementById("passInput").value;
+      const localPassword = store.settings.adminPass || "Wesam@2026";
       try {
         await firebaseCloud.verifyAdminPassword(password);
         store.settings.adminPass = password;
         if (!(await firebaseCloud.saveStore(store))) throw new Error("تعذر حفظ بيانات المتجر. تحقق من UID الإدارة وقواعد Firestore.");
         sessionStorage.setItem("wesam_auth", "1");
+        sessionStorage.removeItem("wesam_auth_local");
         openAdmin();
-      } catch (error) { alert(error.message || "تعذر التحقق من صلاحية لوحة الإدارة."); }
+      } catch (error) {
+        if (password && password === localPassword) {
+          firebaseCloud.useLocalMode();
+          sessionStorage.setItem("wesam_auth", "1");
+          sessionStorage.setItem("wesam_auth_local", "1");
+          openAdmin();
+          alert("تعذر إكمال التحقق السحابي (" + (error.message || "خطأ اتصال") + ")؛ فُتحت اللوحة بالبيانات المحلية فقط. سجّل الدخول السحابي لاحقاً لمزامنة التغييرات.");
+          return;
+        }
+        alert(error.message || "تعذر التحقق من صلاحية لوحة الإدارة.");
+      }
     }
 
-    function logout() { sessionStorage.removeItem("wesam_auth"); location.reload(); }
+    function logout() { sessionStorage.removeItem("wesam_auth"); sessionStorage.removeItem("wesam_auth_local"); location.reload(); }
 
     function openAdmin() {
       document.getElementById("loginScreen").classList.add("hidden");
@@ -194,8 +206,12 @@
     }
 
     if (sessionStorage.getItem("wesam_auth") === "1") {
-      firebaseCloud.verifyAdminPassword(store.settings.adminPass).then(openAdmin).catch(function () {
-        sessionStorage.removeItem("wesam_auth");
+      if (sessionStorage.getItem("wesam_auth_local") === "1") openAdmin();
+      else firebaseCloud.verifyAdminPassword(store.settings.adminPass).then(openAdmin).catch(function () {
+        firebaseCloud.useLocalMode();
+        sessionStorage.setItem("wesam_auth_local", "1");
+        openAdmin();
+        alert("تعذر استعادة الجلسة السحابية؛ تعمل اللوحة الآن على البيانات المحلية فقط.");
       });
     }
 
