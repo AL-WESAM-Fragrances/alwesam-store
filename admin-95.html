@@ -174,12 +174,15 @@
   <script>
     let store = getStoreData();
 
-    function checkLogin() {
+    async function checkLogin() {
       const password = document.getElementById("passInput").value;
-      if (password === store.settings.adminPass) {
+      try {
+        await firebaseCloud.verifyAdminPassword(password);
+        store.settings.adminPass = password;
+        if (!(await firebaseCloud.saveStore(store))) throw new Error("تعذر حفظ بيانات المتجر. تحقق من UID الإدارة وقواعد Firestore.");
         sessionStorage.setItem("wesam_auth", "1");
         openAdmin();
-      } else alert("كلمة المرور غير صحيحة");
+      } catch (error) { alert(error.message || "تعذر التحقق من صلاحية لوحة الإدارة."); }
     }
 
     function logout() { sessionStorage.removeItem("wesam_auth"); location.reload(); }
@@ -190,7 +193,11 @@
       renderAll();
     }
 
-    if (sessionStorage.getItem("wesam_auth") === "1") openAdmin();
+    if (sessionStorage.getItem("wesam_auth") === "1") {
+      firebaseCloud.verifyAdminPassword(store.settings.adminPass).then(openAdmin).catch(function () {
+        sessionStorage.removeItem("wesam_auth");
+      });
+    }
 
     function showTab(name) {
       document.querySelectorAll(".tab-section").forEach(s => s.classList.add("hidden"));

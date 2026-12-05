@@ -109,27 +109,71 @@ function getStoreData() {
 function saveStoreData(data) {
   const normalized = normalizeStoreData(data);
   localStorage.setItem("alwesam_store_v1", JSON.stringify(normalized));
+  if (window.firebaseCloud && window.firebaseCloud.isAdmin()) {
+    window.firebaseCloud.saveStore(normalized).then(function (ok) {
+      if (!ok) window.dispatchEvent(new CustomEvent("firebase-write-error", { detail: "تعذر حفظ تغييرات المتجر في Firestore." }));
+    });
+  }
   return normalized;
 }
 
-// Public Firestore listener only. Do not write customer orders or admin changes
-// through a public database: open rules let any visitor read or alter those records.
+// Firebase anonymous sessions: Firestore rules decide which UID is the owner.
 window.firebaseCloud = (function () {
-  let api = null, db = null, started = false;
-  let onStore = null;
+  let api = null, db = null, auth = null, started = false, owner = false, orderListenerStarted = false, initPromise = null;
+  let storeWriteQueue = Promise.resolve();
+  let onStore = null, onOrders = null;
   const cloudStoreRef = () => api.doc(db, "store", "main");
+  const adminDocRef = () => api.doc(db, "private", "admin");
+  function publicStore(data) {
+    const copy = normalizeStoreData(data);
+    delete copy.orders;
+    delete copy.settings.adminPass;
+    return copy;
+  }
+  function listenOrders() {
+    if (!owner || !onOrders || orderListenerStarted) return;
+    orderListenerStarted = true;
+    api.onSnapshot(api.collection(db, "orders"), snapshot => {
+      const current = getStoreData();
+      current.orders = snapshot.docs.map(d => {
+        const raw = d.data();
+        const date = raw.createdAt && typeof raw.createdAt.toDate === "function" ? raw.createdAt.toDate().toISOString() : (raw.createdAt || raw.date);
+        return { ...raw, cloudId: d.id, customer: raw.customerName || raw.customer,
+          id: raw.id || d.id, date, orderCode: raw.orderNumber || raw.orderCode };
+      }).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+      localStorage.setItem("alwesam_store_v1", JSON.stringify(normalizeStoreData(current)));
+      if (onOrders) onOrders(getStoreData());
+    }, error => {
+      orderListenerStarted = false;
+      console.error("تعذر استقبال الطلبات من Firestore:", error.code || error.message);
+    });
+  }
   async function initialize() {
+    if (initPromise) return initPromise;
+    initPromise = (async function () {
     const config = window.FIREBASE_CONFIG;
     if (!config || !config.apiKey || !config.projectId) return false;
     try {
       if (!api) {
-        const [appSdk, fs] = await Promise.all([
+        const [appSdk, fs, authSdk] = await Promise.all([
           import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js"),
-          import("https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js")
+          import("https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js"),
+          import("https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js")
         ]);
         const app = appSdk.getApps().length ? appSdk.getApp() : appSdk.initializeApp(config);
         db = fs.getFirestore(app);
-        api = fs;
+        auth = authSdk.getAuth(app);
+        api = { ...fs, ...authSdk };
+      }
+      if (!auth.currentUser) {
+        await new Promise(function (resolve, reject) {
+          let unsubscribe = null;
+          unsubscribe = api.onAuthStateChanged(auth, function (user) {
+            if (unsubscribe) unsubscribe();
+            if (user) resolve(user);
+            else api.signInAnonymously(auth).then(resolve, reject);
+          }, reject);
+        });
       }
       if (!started) {
         started = true;
@@ -142,25 +186,118 @@ window.firebaseCloud = (function () {
           if (onStore) onStore(merged);
         }, error => console.warn("Firestore store listener:", error.code || error.message));
       }
+      listenOrders();
       return true;
     } catch (error) {
       console.warn("Firebase is unavailable; using local cache:", error.code || error.message);
       return false;
     }
+    })();
+    const ready = await initPromise;
+    if (!ready) initPromise = null;
+    return ready;
   }
   return {
     initialize,
-    isAdmin: () => false,
-    setListeners(storeCallback) { onStore = storeCallback; },
-    async saveStore() { return false; },
-    async saveOrder() { return false; },
-    async updateOrder() { return false; },
+    isAdmin: () => owner,
+    uid: () => auth && auth.currentUser ? auth.currentUser.uid : "",
+    setListeners(storeCallback, ordersCallback) { onStore = storeCallback; onOrders = ordersCallback; listenOrders(); },
+    async verifyAdminPassword(password) {
+      if (!(await initialize())) throw new Error("تعذر الاتصال بخدمة Firebase.");
+      try {
+        const ref = adminDocRef();
+        const snap = await api.getDoc(ref);
+        if (!snap.exists() || !snap.data().adminPass) {
+          const localPass = getStoreData().settings.adminPass || "Wesam@2026";
+          if (password !== localPass) throw new Error("كلمة المرور غير صحيحة.");
+          await api.setDoc(ref, { adminPass: password }, { merge: true });
+        } else if (snap.data().adminPass !== password) {
+          throw new Error("كلمة المرور غير صحيحة.");
+        }
+        owner = true;
+        listenOrders();
+        return true;
+      } catch (error) {
+        if (error.message === "كلمة المرور غير صحيحة.") throw error;
+        throw new Error("هذه الجلسة غير مخولة للإدارة حسب قواعد Firestore (UID: " + this.uid() + ").");
+      }
+    },
+    async saveStore(data) {
+      if (!owner) return false;
+      const payload = publicStore(data);
+      storeWriteQueue = storeWriteQueue.catch(function () {}).then(function () {
+        return api.setDoc(cloudStoreRef(), payload);
+      });
+      try { await storeWriteQueue; return true; }
+      catch (e) { console.error("تعذر حفظ بيانات المتجر سحابياً:", e.code || e.message); return false; }
+    },
+    async updateAdminPassword(password) {
+      if (!owner || !password) return false;
+      try { await api.updateDoc(adminDocRef(), { adminPass: password }); return true; }
+      catch (e) { console.error("تعذر تحديث كلمة مرور الإدارة:", e.code || e.message); return false; }
+    },
+    async saveOrder(order) {
+      if (!(await initialize())) return false;
+      const createdAt = api.serverTimestamp();
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const orderNumber = order.orderNumber || order.orderCode;
+        const trackingRef = api.doc(db, "tracking", orderNumber);
+        try {
+          const existing = await api.getDoc(trackingRef);
+          if (existing.exists()) {
+            const nextNumber = "#WS-" + String(Math.floor(1000 + Math.random() * 9000));
+            order.orderCode = order.orderNumber = nextNumber;
+            continue;
+          }
+          const orderRef = api.doc(api.collection(db, "orders"));
+          const cloudOrder = {
+            orderNumber,
+            customerName: order.customerName || order.customer,
+            phone: order.phone,
+            address: order.address,
+            payment: order.payment,
+            transferReference: order.transferReference || "",
+            receiptData: order.receiptData || "",
+            total: Number(order.total) || 0,
+            status: order.status || "قيد المراجعة",
+            isNew: true,
+            orderMode: order.orderMode || "site",
+            items: Array.isArray(order.items) ? order.items : [],
+            createdAt
+          };
+          const batch = api.writeBatch(db);
+          batch.set(orderRef, cloudOrder);
+          batch.set(trackingRef, { orderNumber, status: order.status || "قيد المراجعة", createdAt });
+          await batch.commit();
+          order.cloudId = orderRef.id;
+          return true;
+        } catch (e) { console.error("تعذر حفظ الطلب في Firestore:", e.code || e.message); return false; }
+      }
+      return false;
+    },
+    async updateOrder(order) {
+      if (!owner) return false;
+      try {
+        const id = order.cloudId || (await findOrderId(order.orderNumber || order.orderCode));
+        if (!id) return false;
+        await Promise.all([
+          api.updateDoc(api.doc(db, "orders", id), { status: order.status, isNew: order.isNew === true }),
+          api.updateDoc(api.doc(db, "tracking", order.orderNumber || order.orderCode), { status: order.status })
+        ]);
+        return true;
+      } catch (e) { console.error("تعذر تحديث حالة الطلب:", e.code || e.message); return false; }
+    },
     async track(code) {
       if (!(await initialize())) return null;
       try {
-        const snap = await api.getDoc(api.doc(db, "orderTracking", code));
-        return snap.exists() ? { orderCode: code, ...snap.data() } : null;
+        const snap = await api.getDoc(api.doc(db, "tracking", code));
+        return snap.exists() ? snap.data() : null;
       } catch (e) { console.warn("Cloud tracking lookup failed:", e.code || e.message); return null; }
     }
   };
+  async function findOrderId(orderNumber) {
+    const q = api.query(api.collection(db, "orders"), api.where("orderNumber", "==", orderNumber));
+    const result = await api.getDocs(q);
+    return result.empty ? "" : result.docs[0].id;
+  }
 })();

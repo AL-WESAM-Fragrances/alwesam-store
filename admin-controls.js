@@ -102,18 +102,6 @@ function renderOrders() {
   }).join("");
 }
 
-function markOrdersViewed() {
-  let changed = false;
-  (store.orders || []).forEach(function (order) {
-    if (order.isNew === true) {
-      order.isNew = false;
-      changed = true;
-      firebaseCloud.updateOrder(order);
-    }
-  });
-  if (changed) store = saveStoreData(store);
-  renderOrders();
-}
 function renderBankAccounts() {
   const list = document.getElementById("adminBankAccounts");
   if (!list) return;
@@ -173,13 +161,23 @@ function deleteBankAccount(id) {
   renderAll();
 }
 
-function saveSettings(showNotice) {
+async function saveSettings(showNotice) {
   const s = store.settings;
   s.storeName = document.getElementById("setStoreName").value.trim() || s.storeName;
   s.whatsapp = document.getElementById("setWhatsapp").value.trim();
   s.marqueeText = document.getElementById("setMarquee").value.trim();
   s.bgColor = document.getElementById("setBgColor").value || "#09090b";
-  s.adminPass = document.getElementById("setAdminPass").value.trim() || s.adminPass;
+  const oldAdminPass = s.adminPass;
+  const nextAdminPass = document.getElementById("setAdminPass").value.trim() || oldAdminPass;
+  if (nextAdminPass !== oldAdminPass) {
+    const passwordSaved = await firebaseCloud.updateAdminPassword(nextAdminPass);
+    if (!passwordSaved) {
+      alert("تعذر تحديث كلمة مرور الإدارة في مستند private/admin؛ لم تُحفظ الإعدادات.");
+      document.getElementById("setAdminPass").value = oldAdminPass;
+      return;
+    }
+    s.adminPass = nextAdminPass;
+  }
   s.codEnabled = document.getElementById("setCodEnabled").checked;
   s.bankEnabled = document.getElementById("setBankEnabled").checked;
   s.orderMode = document.getElementById("setOrderMode").value;
@@ -198,14 +196,16 @@ function updateOrderStatus(orderIndex, status) {
   order.status = status;
   order.isNew = false;
   store = saveStoreData(store);
-  firebaseCloud.updateOrder(order);
+  firebaseCloud.updateOrder(order).then(function (ok) {
+    if (!ok) alert("تعذر تحديث حالة الطلب في Firestore. تحقق من صلاحية UID الإدارة.");
+  });
   renderOrders();
 }
 
 function markOrdersViewed() {
   let changed = false;
   (store.orders || []).forEach(function (order) {
-    if (order.isNew === true) { order.isNew = false; changed = true; }
+    if (order.isNew === true) { order.isNew = false; changed = true; firebaseCloud.updateOrder(order); }
   });
   if (changed) store = saveStoreData(store);
   renderOrders();
@@ -233,6 +233,10 @@ window.addEventListener("storage", function (event) {
   if (event.key !== "alwesam_store_v1") return;
   store = getStoreData();
   renderAll();
+});
+
+window.addEventListener("firebase-write-error", function (event) {
+  alert(event.detail || "تعذر الحفظ في Firestore.");
 });
 
 firebaseCloud.setListeners(function (next) { store = next; if (sessionStorage.getItem("wesam_auth") === "1") renderAll(); },

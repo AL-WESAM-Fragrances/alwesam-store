@@ -396,7 +396,10 @@ async function submitOrder() {
   const order = {
     id: Date.now(),
     orderCode: makeOrderCode(),
+    orderNumber: "",
+    customerName: name,
     date: new Date().toISOString(),
+    createdAt: "",
     customer: name,
     phone: phone,
     address: address,
@@ -411,6 +414,8 @@ async function submitOrder() {
       return { id: item.id, name: item.name, price: Number(item.price), qty: item.qty };
     })
   };
+  order.orderNumber = order.orderCode;
+  order.createdAt = order.date;
   try {
     store.orders.unshift(order);
     store = saveStoreData(store);
@@ -419,11 +424,12 @@ async function submitOrder() {
     submit.disabled = false;
     return alert("تعذر حفظ الطلب محلياً. جرّب صورة سند أصغر أو أفرغ مساحة المتصفح.");
   }
-  currentOrderCode = order.orderCode;
-  currentOrderMessage = orderMessage(order);
-  document.getElementById("confirmedOrderCode").textContent = order.orderCode;
   const synced = await firebaseCloud.saveOrder(order);
-  if (!synced) alert("تم حفظ الطلب على هذا الجهاز فقط. رفع الطلبات إلى قاعدة عامة غير مفعّل لحماية بيانات العملاء.");
+  currentOrderCode = order.orderNumber || order.orderCode;
+  currentOrderMessage = orderMessage(order);
+  document.getElementById("confirmedOrderCode").textContent = currentOrderCode;
+  if (!synced) alert("تعذر رفع الطلب إلى السحابة. تم الاحتفاظ به محلياً؛ تحقق من اتصال Firebase وصلاحيات إنشاء الطلب.");
+  else store = saveStoreData(store);
   const waButton = document.getElementById("confirmationWhatsApp");
   const siteButton = document.getElementById("confirmationSiteButton");
   waButton.classList.toggle("hidden", settings().orderMode === "site");
@@ -466,10 +472,10 @@ async function trackOrder() {
   }
   const code = query.replace(/\s/g, "").toUpperCase();
   if (/^#WS-\d{4}$/.test(code)) {
-    const cloudOrder = await firebaseCloud.track(code);
+      const cloudOrder = await firebaseCloud.track(code);
     if (cloudOrder) {
       result.innerHTML = '<div class="rounded-xl border border-amber-500/25 bg-zinc-900 p-3"><div class="flex justify-between text-sm"><strong class="text-amber-300">' +
-        escapeHtml(code) + '</strong><strong class="text-white">' + escapeHtml(cloudOrder.status || "قيد المراجعة") +
+        escapeHtml(cloudOrder.orderNumber || code) + '</strong><strong class="text-white">' + escapeHtml(cloudOrder.status || "قيد المراجعة") +
         '</strong></div><p class="mt-1 text-xs text-zinc-400">حالة الطلب من السجل السحابي</p></div>';
       return;
     }
