@@ -1,0 +1,241 @@
+const ORDER_STATUSES = ["قيد المراجعة", "تم تأكيد الدفع", "جاري التوصيل", "مكتمل", "ملغي"];
+
+function adminEscape(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, function (char) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
+  });
+}
+
+function showTab(name) {
+  document.querySelectorAll(".tab-section").forEach(function (section) { section.classList.add("hidden"); });
+  const section = document.getElementById("tab-" + name);
+  if (section) section.classList.remove("hidden");
+  document.querySelectorAll(".tab-btn").forEach(function (button) {
+    const active = button.dataset.tab === name;
+    button.className = "tab-btn py-2.5 rounded-xl " + (active ? "gold-gradient text-black" : "text-zinc-400");
+  });
+  if (name === "orders") markOrdersViewed();
+  renderOrders();
+}
+
+function renderAll() {
+  document.getElementById("pCategory").innerHTML = store.categories.map(function (category) {
+    return '<option value="' + adminEscape(category) + '">' + adminEscape(category) + '</option>';
+  }).join("");
+  document.getElementById("adminCatList").innerHTML = store.categories.map(function (category, index) {
+    return '<span class="bg-zinc-950 border border-zinc-800 px-3 py-1.5 rounded-xl text-xs flex items-center gap-2">' +
+      adminEscape(category) + ' <button onclick="deleteCategory(' + index + ')" class="text-red-400 font-bold">✕</button></span>';
+  }).join("");
+  document.getElementById("adminProductsList").innerHTML = store.products.map(function (product) {
+    return '<div class="flex items-center justify-between bg-zinc-900 border border-zinc-800 p-3 rounded-2xl"><div class="flex items-center gap-3">' +
+      '<img src="' + adminEscape(product.image) + '" class="w-12 h-12 rounded-xl object-cover bg-black" /><div><h4 class="text-sm font-bold text-white">' +
+      adminEscape(product.name) + '</h4><p class="text-xs text-amber-400">' + Number(product.price).toLocaleString() + ' ر.ي • ' +
+      adminEscape(product.category) + ' (' + adminEscape(product.gender) + ')</p></div></div><div class="flex gap-2 text-xs font-bold">' +
+      '<button onclick="editProduct(' + Number(product.id) + ')" class="bg-amber-500/20 text-amber-300 px-3 py-1.5 rounded-xl">تعديل</button>' +
+      '<button onclick="deleteProduct(' + Number(product.id) + ')" class="bg-red-950 text-red-300 px-3 py-1.5 rounded-xl">حذف</button></div></div>';
+  }).join("");
+  document.getElementById("adminBannerList").innerHTML = store.banners.map(function (banner, index) {
+    return '<div class="flex items-center justify-between bg-zinc-950 p-2.5 rounded-xl border border-zinc-800 text-xs"><span>' +
+      adminEscape(banner.title) + '</span><button onclick="deleteBanner(' + index + ')" class="text-red-400 font-bold">حذف</button></div>';
+  }).join("");
+
+  const s = store.settings;
+  document.getElementById("setStoreName").value = s.storeName || "";
+  document.getElementById("setWhatsapp").value = s.whatsapp || "";
+  document.getElementById("setMarquee").value = s.marqueeText || "";
+  document.getElementById("setBgColor").value = s.bgColor || "#09090b";
+  document.getElementById("setAdminPass").value = s.adminPass || "";
+  document.getElementById("setCodEnabled").checked = s.codEnabled !== false;
+  document.getElementById("setBankEnabled").checked = s.bankEnabled !== false;
+  document.getElementById("setOrderMode").value = s.orderMode || "both";
+  document.getElementById("setMarqueeEnabled").checked = s.marqueeEnabled !== false;
+  document.getElementById("setFreeShippingEnabled").checked = s.freeShippingEnabled !== false;
+  document.getElementById("setFreeShippingThreshold").value = Number(s.freeShippingThreshold) || 20000;
+  document.getElementById("setTrackingEnabled").checked = s.trackingEnabled !== false;
+  const firstAccount = (s.bankAccounts || [])[0] || {};
+  if (document.getElementById("setBankName")) document.getElementById("setBankName").value = firstAccount.bank || "";
+  if (document.getElementById("setBankNum")) document.getElementById("setBankNum").value = firstAccount.number || "";
+  renderBankAccounts();
+  renderOrders();
+}
+
+function renderOrders() {
+  const list = document.getElementById("adminOrdersList");
+  if (!list) return;
+  const orders = Array.isArray(store.orders) ? store.orders : [];
+  const newCount = orders.filter(function (order) { return order.isNew === true; }).length;
+  const badge = document.getElementById("newOrderBadge");
+  if (badge) {
+    badge.textContent = String(newCount);
+    badge.classList.toggle("hidden", newCount === 0);
+  }
+  if (!orders.length) {
+    list.innerHTML = '<div class="text-center py-10 text-zinc-500 text-sm">لا توجد طلبات مسجلة بعد</div>';
+    return;
+  }
+  list.innerHTML = orders.map(function (order, orderIndex) {
+    const code = order.orderCode || "#WS-" + String(order.id || "").slice(-4);
+    const codeArg = String(orderIndex);
+    const items = (order.items || []).map(function (item) {
+      return '<li>' + adminEscape(item.name) + ' ×' + Number(item.qty || 1) + ' — ' +
+        (Number(item.price || 0) * Number(item.qty || 1)).toLocaleString() + ' ر.ي</li>';
+    }).join("");
+    const statuses = ORDER_STATUSES.map(function (status) {
+      return '<option value="' + status + '"' + (((ORDER_STATUSES.includes(order.status) ? order.status : "قيد المراجعة") === status) ? " selected" : "") + '>' + status + '</option>';
+    }).join("");
+    const receipt = order.receiptData ?
+      '<button onclick="viewReceipt(' + codeArg + ')" class="rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-bold text-amber-200">معاينة سند التحويل</button>' :
+      '<span class="text-xs text-zinc-500">لا يوجد سند تحويل</span>';
+    return '<article class="space-y-3 rounded-2xl border border-amber-500/25 bg-zinc-900 p-4">' +
+      '<div class="flex flex-wrap items-center justify-between gap-2"><div><strong class="text-lg text-amber-300">' + adminEscape(code) + '</strong>' +
+      (order.isNew ? '<span class="mr-2 rounded-full bg-red-600/20 px-2 py-1 text-[10px] font-bold text-red-300">جديد</span>' : '') +
+      '<p class="mt-1 text-[11px] text-zinc-500">' + adminEscape(order.date || "") + '</p></div><strong class="text-white">' +
+      Number(order.total || 0).toLocaleString() + ' ر.ي</strong></div>' +
+      '<div class="grid gap-1 text-xs text-zinc-300 sm:grid-cols-2"><p>العميل: ' + adminEscape(order.customer) + '</p><p>الجوال: ' +
+      adminEscape(order.phone) + '</p><p class="sm:col-span-2">العنوان: ' + adminEscape(order.address) + '</p><p>الدفع: ' +
+      adminEscape(order.payment) + '</p><p>اسم المحوّل / العملية: ' + adminEscape(order.transferReference || "—") + '</p></div>' +
+      '<ul class="list-inside list-disc space-y-1 text-xs text-zinc-300">' + items + '</ul>' +
+      '<div class="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 pt-3">' + receipt +
+      '<label class="flex items-center gap-2 text-xs text-zinc-400">حالة الطلب<select onchange="updateOrderStatus(' + codeArg +
+      ',this.value)" class="rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-2 text-xs text-white">' + statuses +
+      '</select></label></div></article>';
+  }).join("");
+}
+
+function markOrdersViewed() {
+  let changed = false;
+  (store.orders || []).forEach(function (order) {
+    if (order.isNew === true) {
+      order.isNew = false;
+      changed = true;
+      firebaseCloud.updateOrder(order);
+    }
+  });
+  if (changed) store = saveStoreData(store);
+  renderOrders();
+}
+function renderBankAccounts() {
+  const list = document.getElementById("adminBankAccounts");
+  if (!list) return;
+  const accounts = store.settings.bankAccounts || [];
+  list.innerHTML = accounts.length ? accounts.map(function (account) {
+    return '<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-xs"><div><strong class="text-white">' +
+      adminEscape(account.bank) + '</strong><p class="mt-1 text-zinc-400">' + adminEscape(account.name) + ' • ' +
+      adminEscape(account.number) + '</p></div><div class="flex gap-2"><button onclick="editBankAccount(' + Number(account.id) +
+      ')" class="rounded-lg bg-amber-500/15 px-3 py-1.5 text-amber-200">تعديل</button><button onclick="deleteBankAccount(' +
+      Number(account.id) + ')" class="rounded-lg bg-red-950 px-3 py-1.5 text-red-300">حذف</button></div></div>';
+  }).join("") : '<p class="text-xs text-zinc-500">لا توجد حسابات مضافة.</p>';
+}
+
+function resetBankForm() {
+  document.getElementById("bankEditId").value = "";
+  document.getElementById("bankInputName").value = "";
+  document.getElementById("bankInputRecipient").value = "";
+  document.getElementById("bankInputNumber").value = "";
+  document.getElementById("saveBankButton").textContent = "إضافة حساب";
+}
+
+function saveBankAccount() {
+  const bank = document.getElementById("bankInputName").value.trim();
+  const name = document.getElementById("bankInputRecipient").value.trim();
+  const number = document.getElementById("bankInputNumber").value.trim();
+  if (!bank || !name || !number) return alert("أدخل اسم البنك واسم المستلم ورقم الحساب.");
+  if (!Array.isArray(store.settings.bankAccounts)) store.settings.bankAccounts = [];
+  const editId = Number(document.getElementById("bankEditId").value);
+  if (editId) {
+    const account = store.settings.bankAccounts.find(function (item) { return Number(item.id) === editId; });
+    if (account) Object.assign(account, { bank: bank, name: name, number: number });
+  } else {
+    store.settings.bankAccounts.push({ id: Date.now(), bank: bank, name: name, number: number });
+  }
+  store = saveStoreData(store);
+  resetBankForm();
+  renderAll();
+}
+
+function editBankAccount(id) {
+  const account = (store.settings.bankAccounts || []).find(function (item) { return Number(item.id) === Number(id); });
+  if (!account) return;
+  document.getElementById("bankEditId").value = account.id;
+  document.getElementById("bankInputName").value = account.bank || "";
+  document.getElementById("bankInputRecipient").value = account.name || "";
+  document.getElementById("bankInputNumber").value = account.number || "";
+  document.getElementById("saveBankButton").textContent = "حفظ التعديل";
+  document.getElementById("tab-settings").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function deleteBankAccount(id) {
+  if (!confirm("هل تريد حذف هذا الحساب؟")) return;
+  store.settings.bankAccounts = (store.settings.bankAccounts || []).filter(function (item) {
+    return Number(item.id) !== Number(id);
+  });
+  store = saveStoreData(store);
+  renderAll();
+}
+
+function saveSettings(showNotice) {
+  const s = store.settings;
+  s.storeName = document.getElementById("setStoreName").value.trim() || s.storeName;
+  s.whatsapp = document.getElementById("setWhatsapp").value.trim();
+  s.marqueeText = document.getElementById("setMarquee").value.trim();
+  s.bgColor = document.getElementById("setBgColor").value || "#09090b";
+  s.adminPass = document.getElementById("setAdminPass").value.trim() || s.adminPass;
+  s.codEnabled = document.getElementById("setCodEnabled").checked;
+  s.bankEnabled = document.getElementById("setBankEnabled").checked;
+  s.orderMode = document.getElementById("setOrderMode").value;
+  s.marqueeEnabled = document.getElementById("setMarqueeEnabled").checked;
+  s.freeShippingEnabled = document.getElementById("setFreeShippingEnabled").checked;
+  s.freeShippingThreshold = Math.max(0, Number(document.getElementById("setFreeShippingThreshold").value) || 0);
+  s.trackingEnabled = document.getElementById("setTrackingEnabled").checked;
+  store = saveStoreData(store);
+  renderAll();
+  if (showNotice === true) alert("تم حفظ الإعدادات ومزامنتها مع واجهة المتجر.");
+}
+
+function updateOrderStatus(orderIndex, status) {
+  const order = (store.orders || [])[Number(orderIndex)];
+  if (!order || !ORDER_STATUSES.includes(status)) return;
+  order.status = status;
+  order.isNew = false;
+  store = saveStoreData(store);
+  firebaseCloud.updateOrder(order);
+  renderOrders();
+}
+
+function markOrdersViewed() {
+  let changed = false;
+  (store.orders || []).forEach(function (order) {
+    if (order.isNew === true) { order.isNew = false; changed = true; }
+  });
+  if (changed) store = saveStoreData(store);
+  renderOrders();
+}
+
+function viewReceipt(orderIndex) {
+  const order = (store.orders || [])[Number(orderIndex)];
+  if (!order || !order.receiptData) return;
+  const image = document.getElementById("receiptFullImage");
+  image.src = order.receiptData;
+  image.classList.remove("zoomed");
+  document.getElementById("receiptViewer").classList.remove("hidden");
+}
+
+function closeReceiptViewer() {
+  document.getElementById("receiptViewer").classList.add("hidden");
+  document.getElementById("receiptFullImage").removeAttribute("src");
+}
+
+function toggleReceiptZoom() {
+  document.getElementById("receiptFullImage").classList.toggle("zoomed");
+}
+
+window.addEventListener("storage", function (event) {
+  if (event.key !== "alwesam_store_v1") return;
+  store = getStoreData();
+  renderAll();
+});
+
+firebaseCloud.setListeners(function (next) { store = next; if (sessionStorage.getItem("wesam_auth") === "1") renderAll(); },
+  function (next) { store = next; renderOrders(); });
+firebaseCloud.initialize();
+if (sessionStorage.getItem("wesam_auth") === "1") renderAll();
