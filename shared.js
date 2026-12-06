@@ -60,7 +60,7 @@ function showToast(message, type) {
     (type === "error" ? "rgba(248,113,113,.55)" : "rgba(212,175,55,.5)") +
     ";border-radius:14px;background:" + (type === "error" ? "#3b1115" : "#18150d") +
     ";color:" + (type === "error" ? "#fecaca" : "#f5d98b") +
-    ";font:700 13px/1.6 Cairo,Tajawal,sans-serif;text-align:center;box-shadow:0 12px 35px #0009;opacity:1;transition:opacity .2s";
+    ";font:700 13px/1.6 Cairo,Tajawal,sans-serif;text-align:center;overflow-wrap:anywhere;box-shadow:0 12px 35px #0009;opacity:1;transition:opacity .2s";
   clearTimeout(window.__appToastTimer);
   window.__appToastTimer = setTimeout(function () {
     toast.style.opacity = "0";
@@ -196,9 +196,11 @@ function saveStoreData(data) {
       status.classList.add("text-amber-200");
     }
     saveStoreData.lastCloudSave = window.firebaseCloud.saveStore(normalized).then(function (ok) {
-      showToast(ok ? "تم الحفظ ونشر التحديث لجميع الزبائن." : "تعذر حفظ التحديث. حاول مجدداً.", ok ? "success" : "error");
+      const saveError = ok ? null : window.firebaseCloud.getLastStoreSaveError();
+      const errorDetail = saveError ? " [" + (saveError.code || "error") + "] " + (saveError.message || "") : "";
+      showToast(ok ? "تم الحفظ ونشر التحديث لجميع الزبائن." : "تعذر حفظ التحديث." + errorDetail, ok ? "success" : "error");
       if (status) {
-        status.textContent = ok ? "تم الحفظ ونشر التحديث لجميع الزبائن" : "تعذر حفظ التحديث الآن. يرجى المحاولة مجدداً.";
+        status.textContent = ok ? "تم الحفظ ونشر التحديث لجميع الزبائن" : "تعذر حفظ التحديث." + errorDetail;
         status.classList.toggle("text-emerald-300", ok);
         status.classList.toggle("text-red-300", !ok);
         status.classList.remove("text-amber-200");
@@ -215,8 +217,8 @@ saveStoreData.lastCloudSave = Promise.resolve(false);
 
 // Firebase anonymous sessions: Firestore rules decide which UID is the owner.
 window.firebaseCloud = (function () {
-  let api = null, db = null, auth = null, firebaseApp = null, started = false, owner = false, orderListenerStarted = false, initPromise = null, authReady = Promise.resolve(null);
-  let storeUnsubscribe = null, ordersUnsubscribe = null;
+  let api = null, db = null, auth = null, firebaseApp = null, started = false, owner = false, orderListenerStarted = false, initPromise = null, authReady = Promise.resolve(null), lastStoreSaveError = null;
+  let storeUnsubscribe = null, ordersUnsubscribe = null, cloudOrders = [];
   let storeWriteQueue = Promise.resolve();
   let onStore = null, onOrders = null;
   const cloudStoreRef = () => api.doc(db, "store", "main");
@@ -227,17 +229,73 @@ window.firebaseCloud = (function () {
     delete copy.settings.adminPass;
     return JSON.parse(JSON.stringify(copy));
   }
+  function applyCloudStore(cloudData) {
+    const local = getStoreData();
+    const state = normalizeStoreData({
+      ...cloudData,
+      orders: cloudOrders,
+      settings: { ...(cloudData.settings || {}), adminPass: local.settings.adminPass }
+    });
+    safeSetStorage("alwesam_store_v1", JSON.stringify(state));
+    if (onStore) onStore(state);
+    return state;
+  }
+  function compressDataUrl(dataUrl, quality, maxEdge) {
+    return new Promise(function (resolve, reject) {
+      const image = new Image();
+      image.onerror = function () { reject(new Error("تعذر ضغط إحدى الصور المحفوظة.")); };
+      image.onload = function () {
+        const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) return reject(new Error("تعذر تجهيز الصورة للحفظ."));
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        try { resolve(canvas.toDataURL("image/jpeg", quality)); }
+        catch (error) { reject(error); }
+      };
+      image.src = dataUrl;
+    });
+  }
+  async function fitStorePayload(payload) {
+    const serialize = function () { return JSON.stringify(payload); };
+    let serialized = serialize();
+    if (serialized.length <= 850000) return payload;
+    for (let edge = 720; edge >= 1 && serialized.length > 850000; edge = Math.floor(edge * 0.72)) {
+      const imageRefs = [];
+      function collect(value, parent, key) {
+        if (typeof value === "string" && /^data:image\//i.test(value)) imageRefs.push({ parent: parent, key: key, value: value });
+        else if (Array.isArray(value)) value.forEach(function (item, index) { collect(item, value, index); });
+        else if (value && typeof value === "object") Object.keys(value).forEach(function (childKey) { collect(value[childKey], value, childKey); });
+      }
+      collect(payload, null, null);
+      for (const ref of imageRefs) {
+        try { ref.parent[ref.key] = await compressDataUrl(ref.value, 0.45, edge); }
+        catch (error) { console.warn("An embedded image could not be compressed:", error.message); }
+        serialized = serialize();
+        if (serialized.length <= 850000) return payload;
+      }
+    }
+    if (serialized.length > 850000) {
+      const error = new Error("بيانات المتجر ما زالت أكبر من الحد الآمن بعد ضغط الصور.");
+      error.code = "store/payload-too-large";
+      throw error;
+    }
+    return payload;
+  }
   function listenOrders() {
     if (!owner || !onOrders || orderListenerStarted) return;
     orderListenerStarted = true;
     ordersUnsubscribe = api.onSnapshot(api.collection(db, "orders"), snapshot => {
-      const current = getStoreData();
-      current.orders = snapshot.docs.map(d => {
+      cloudOrders = snapshot.docs.map(d => {
         const raw = d.data();
         const date = raw.createdAt && typeof raw.createdAt.toDate === "function" ? raw.createdAt.toDate().toISOString() : (raw.createdAt || raw.date);
         return { ...raw, cloudId: d.id, customer: raw.customerName || raw.customer,
           id: raw.id || d.id, date, orderCode: raw.orderNumber || raw.orderCode };
       }).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+      const current = getStoreData();
+      current.orders = cloudOrders;
       safeSetStorage("alwesam_store_v1", JSON.stringify(normalizeStoreData(current)));
       if (onOrders) onOrders(getStoreData());
     }, error => {
@@ -264,13 +322,15 @@ window.firebaseCloud = (function () {
         started = true;
         storeUnsubscribe = api.onSnapshot(cloudStoreRef(), snap => {
           if (snap.metadata && snap.metadata.fromCache) return;
-          if (!snap.exists()) return;
-          const local = getStoreData(), cloud = snap.data();
-          const merged = normalizeStoreData({ ...local, ...cloud, orders: local.orders,
-            settings: { ...local.settings, ...(cloud.settings || {}), adminPass: local.settings.adminPass } });
-          safeSetStorage("alwesam_store_v1", JSON.stringify(merged));
-          if (onStore) onStore(merged);
-        }, error => console.warn("Firestore store listener:", error.code || error.message));
+          if (!snap.exists()) {
+            applyCloudStore(cloneDefaultData());
+            return;
+          }
+          applyCloudStore(snap.data());
+        }, error => {
+          console.warn("Firestore store listener:", error.code || error.message);
+          applyCloudStore(cloneDefaultData());
+        });
       }
       authReady = import("https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js").then(function (authSdk) {
         auth = authSdk.getAuth(firebaseApp);
@@ -286,13 +346,15 @@ window.firebaseCloud = (function () {
         });
       });
       api.getDocFromServer(cloudStoreRef()).then(function (snap) {
-        if (!snap.exists()) return;
-        const local = getStoreData(), cloud = snap.data();
-        const merged = normalizeStoreData({ ...local, ...cloud, orders: local.orders,
-          settings: { ...local.settings, ...(cloud.settings || {}), adminPass: local.settings.adminPass } });
-        safeSetStorage("alwesam_store_v1", JSON.stringify(merged));
-        if (onStore) onStore(merged);
-      }).catch(error => console.warn("Firestore store refresh:", error.code || error.message));
+        if (!snap.exists()) {
+          applyCloudStore(cloneDefaultData());
+          return;
+        }
+        applyCloudStore(snap.data());
+      }).catch(error => {
+        console.warn("Firestore store refresh:", error.code || error.message);
+        applyCloudStore(cloneDefaultData());
+      });
       authReady.then(listenOrders).catch(error => console.warn("Firebase authentication is still unavailable:", error.code || error.message));
       return true;
     } catch (error) {
@@ -307,6 +369,7 @@ window.firebaseCloud = (function () {
   return {
     initialize,
     isAdmin: () => owner,
+    getLastStoreSaveError: () => lastStoreSaveError,
     useLocalMode() {
       owner = false;
       if (ordersUnsubscribe) { ordersUnsubscribe(); ordersUnsubscribe = null; orderListenerStarted = false; }
@@ -344,13 +407,21 @@ window.firebaseCloud = (function () {
       }
     },
     async saveStore(data) {
-      if (!owner) return false;
-      const payload = JSON.parse(JSON.stringify(publicStore(data)));
-      storeWriteQueue = storeWriteQueue.catch(function () {}).then(function () {
-        return authReady.then(function () { return api.setDoc(cloudStoreRef(), payload, { merge: true }); });
-      });
-      try { await storeWriteQueue; return true; }
-      catch (e) { console.error("تعذر حفظ بيانات المتجر سحابياً:", e.code || e.message); return false; }
+      lastStoreSaveError = null;
+      if (!owner) {
+        lastStoreSaveError = Object.assign(new Error("جلسة الإدارة غير مخولة بالكتابة إلى store/main."), { code: "permission-denied" });
+        return false;
+      }
+      try {
+        const writeTask = storeWriteQueue.catch(function () {}).then(async function () {
+          const payload = await fitStorePayload(JSON.parse(JSON.stringify(publicStore(data))));
+          return authReady.then(function () { return api.setDoc(cloudStoreRef(), payload, { merge: true }); });
+        });
+        storeWriteQueue = writeTask;
+        await writeTask;
+        return true;
+      }
+      catch (e) { lastStoreSaveError = e; console.error("تعذر حفظ بيانات المتجر سحابياً:", e.code || e.message); return false; }
     },
     async updateAdminPassword(password) {
       if (!owner || !password) return false;

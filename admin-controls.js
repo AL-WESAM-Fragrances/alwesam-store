@@ -2,24 +2,23 @@ const ORDER_STATUSES = ["قيد المراجعة", "تم تأكيد الدفع",
 
 function compressAdminImage(file) {
   return new Promise(function (resolve, reject) {
-    if (!file || !file.type || !file.type.startsWith("image/")) return reject(new Error("invalid"));
+    if (!file || (file.type && !file.type.startsWith("image/"))) return reject(new Error("invalid"));
     const reader = new FileReader();
     reader.onerror = function () { reject(new Error("read")); };
     reader.onload = function () {
       const image = new Image();
       image.onerror = function () { reject(new Error("image")); };
       image.onload = function () {
-        let scale = Math.min(1, 1600 / Math.max(image.width, image.height));
-        for (let attempt = 0; attempt < 10; attempt++) {
+        let scale = Math.min(1, 720 / Math.max(image.width, image.height));
+        for (let attempt = 0; attempt < 16; attempt++) {
           const canvas = document.createElement("canvas");
           canvas.width = Math.max(1, Math.round(image.width * scale));
           canvas.height = Math.max(1, Math.round(image.height * scale));
           const context = canvas.getContext("2d");
           if (!context) return reject(new Error("canvas"));
           context.drawImage(image, 0, 0, canvas.width, canvas.height);
-          let data = canvas.toDataURL("image/webp", 0.75);
-          if (!data.startsWith("data:image/webp")) data = canvas.toDataURL("image/jpeg", 0.75);
-          if (data.length < 150 * 1024) return resolve(data);
+          const data = canvas.toDataURL("image/jpeg", 0.6);
+          if (data.length <= 40 * 1024) return resolve(data);
           scale *= 0.78;
         }
         reject(new Error("large"));
@@ -34,7 +33,14 @@ async function uploadLocalImage(event, targetId) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   try {
-    document.getElementById(targetId).value = await compressAdminImage(file);
+    const data = await compressAdminImage(file);
+    document.getElementById(targetId).value = data;
+    const preview = document.getElementById(targetId === "pImage" ? "pImagePreview" : "bImagePreview");
+    if (preview) {
+      preview.src = data;
+      preview.classList.remove("hidden");
+    }
+    showToast("تم تجهيز الصورة ومعاينتها.", "success");
   } catch (_) {
     showToast("تعذر تجهيز الصورة. اختر صورة أصغر أو بصيغة أخرى.", "error");
   } finally {
@@ -360,12 +366,6 @@ function closeReceiptViewer() {
 function toggleReceiptZoom() {
   document.getElementById("receiptFullImage").classList.toggle("zoomed");
 }
-
-window.addEventListener("storage", function (event) {
-  if (event.key !== "alwesam_store_v1") return;
-  store = getStoreData();
-  renderAll();
-});
 
 firebaseCloud.setListeners(function (next) { store = next; if (safeGetSessionStorage("wesam_auth") === "1") renderAll(); },
   function (next) { store = next; renderOrders(); });

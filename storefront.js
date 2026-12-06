@@ -1,4 +1,4 @@
-let store = getStoreData();
+let store = cloneDefaultData();
 let activeCategory = "الكل";
 let activeGender = "الكل";
 let cart = [];
@@ -535,13 +535,6 @@ function openDirectWhatsApp() {
 document.getElementById("receiptInput").addEventListener("change", handleReceiptSelection);
 document.getElementById("trackingInput").addEventListener("keydown", function (event) {
   if (event.key === "Enter") trackOrder();
-});
-
-window.addEventListener("storage", function (event) {
-  if (event.key !== "alwesam_store_v1") return;
-  store = getStoreData();
-  bannerIdx = 0;
-  init();
 });
 
 firebaseCloud.setListeners(function (next) {
