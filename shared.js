@@ -215,9 +215,9 @@ function saveStoreData(data) {
 }
 saveStoreData.lastCloudSave = Promise.resolve(false);
 
-// Firebase anonymous sessions: Firestore rules decide which UID is the owner.
+// Firestore is initialized from the single browser configuration in config.js.
 window.firebaseCloud = (function () {
-  let api = null, db = null, auth = null, firebaseApp = null, started = false, owner = false, orderListenerStarted = false, initPromise = null, authReady = Promise.resolve(null), lastStoreSaveError = null;
+  let api = null, db = null, firebaseApp = null, started = false, owner = false, orderListenerStarted = false, initPromise = null, lastStoreSaveError = null;
   let storeUnsubscribe = null, ordersUnsubscribe = null, cloudOrders = [];
   let storeWriteQueue = Promise.resolve();
   let onStore = null, onOrders = null;
@@ -306,7 +306,7 @@ window.firebaseCloud = (function () {
   async function initialize() {
     if (initPromise) return initPromise;
     initPromise = (async function () {
-    const config = window.FIREBASE_CONFIG;
+    const config = window.firebaseConfig || window.FIREBASE_CONFIG;
     if (!config || !config.apiKey || !config.projectId) return false;
     try {
       if (!api) {
@@ -314,7 +314,13 @@ window.firebaseCloud = (function () {
           import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js"),
           import("https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js")
         ]);
-        firebaseApp = appSdk.getApps().length ? appSdk.getApp() : appSdk.initializeApp(config);
+        const matchingApp = appSdk.getApps().find(function (candidate) {
+          return candidate.options.projectId === config.projectId;
+        });
+        firebaseApp = matchingApp || appSdk.initializeApp(config, "alwesam-store-cloud");
+        if (firebaseApp.options.projectId !== "alwesam-store-5c08e") {
+          throw new Error("Firebase project mismatch: " + firebaseApp.options.projectId);
+        }
         db = fs.getFirestore(firebaseApp);
         api = { ...fs };
       }
@@ -332,19 +338,6 @@ window.firebaseCloud = (function () {
           applyCloudStore(cloneDefaultData());
         });
       }
-      authReady = import("https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js").then(function (authSdk) {
-        auth = authSdk.getAuth(firebaseApp);
-        api = { ...api, ...authSdk };
-        if (auth.currentUser) return auth.currentUser;
-        return new Promise(function (resolve, reject) {
-          let unsubscribe = null;
-          unsubscribe = api.onAuthStateChanged(auth, function (user) {
-            if (unsubscribe) unsubscribe();
-            if (user) resolve(user);
-            else api.signInAnonymously(auth).then(resolve, reject);
-          }, reject);
-        });
-      });
       api.getDocFromServer(cloudStoreRef()).then(function (snap) {
         if (!snap.exists()) {
           applyCloudStore(cloneDefaultData());
@@ -355,7 +348,7 @@ window.firebaseCloud = (function () {
         console.warn("Firestore store refresh:", error.code || error.message);
         applyCloudStore(cloneDefaultData());
       });
-      authReady.then(listenOrders).catch(error => console.warn("Firebase authentication is still unavailable:", error.code || error.message));
+      listenOrders();
       return true;
     } catch (error) {
       console.warn("Firebase is unavailable; using local cache:", error.code || error.message);
@@ -370,17 +363,16 @@ window.firebaseCloud = (function () {
     initialize,
     isAdmin: () => owner,
     getLastStoreSaveError: () => lastStoreSaveError,
+    getProjectId: () => db && db.app && db.app.options ? db.app.options.projectId : (firebaseApp && firebaseApp.options.projectId) || "",
     useLocalMode() {
       owner = false;
       if (ordersUnsubscribe) { ordersUnsubscribe(); ordersUnsubscribe = null; orderListenerStarted = false; }
       if (storeUnsubscribe) { storeUnsubscribe(); storeUnsubscribe = null; started = false; }
     },
-    uid: () => auth && auth.currentUser ? auth.currentUser.uid : "",
     setListeners(storeCallback, ordersCallback) { onStore = storeCallback; onOrders = ordersCallback; listenOrders(); },
     async verifyAdminPassword(password) {
       if (!(await initialize())) throw new Error("تعذر الاتصال بخدمة Firebase.");
       try {
-        await authReady;
         const ref = adminDocRef();
         const snap = await api.getDoc(ref);
         if (!snap.exists() || !snap.data().adminPass) {
@@ -403,25 +395,28 @@ window.firebaseCloud = (function () {
         return true;
       } catch (error) {
         if (error.message === "كلمة المرور غير صحيحة.") throw error;
-        throw new Error("هذه الجلسة غير مخولة للإدارة حسب قواعد Firestore (UID: " + this.uid() + ").");
+        throw error;
       }
     },
     async saveStore(data) {
       lastStoreSaveError = null;
-      if (!owner) {
-        lastStoreSaveError = Object.assign(new Error("جلسة الإدارة غير مخولة بالكتابة إلى store/main."), { code: "permission-denied" });
-        return false;
-      }
       try {
+        if (!(await initialize())) throw Object.assign(new Error("تعذر تهيئة Firestore لهذه الصفحة."), { code: "firebase/not-initialized" });
         const writeTask = storeWriteQueue.catch(function () {}).then(async function () {
           const payload = await fitStorePayload(JSON.parse(JSON.stringify(publicStore(data))));
-          return authReady.then(function () { return api.setDoc(cloudStoreRef(), payload, { merge: true }); });
+          return api.setDoc(cloudStoreRef(), payload, { merge: true });
         });
         storeWriteQueue = writeTask;
         await writeTask;
         return true;
       }
-      catch (e) { lastStoreSaveError = e; console.error("تعذر حفظ بيانات المتجر سحابياً:", e.code || e.message); return false; }
+      catch (e) {
+        const projectId = db && db.app && db.app.options ? db.app.options.projectId :
+          (firebaseApp && firebaseApp.options.projectId) || (window.firebaseConfig && window.firebaseConfig.projectId) || "unknown";
+        lastStoreSaveError = Object.assign(new Error((e.message || String(e)) + " (projectId: " + projectId + ")"), { code: e.code || "firebase/error" });
+        console.error("تعذر حفظ بيانات المتجر سحابياً:", lastStoreSaveError.code, lastStoreSaveError.message);
+        return false;
+      }
     },
     async updateAdminPassword(password) {
       if (!owner || !password) return false;

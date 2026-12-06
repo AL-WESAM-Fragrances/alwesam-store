@@ -75,10 +75,10 @@
         </div>
         <div class="flex flex-col sm:flex-row gap-2">
           <input id="pImage" type="text" placeholder="رابط الصورة أو اختر ملفاً من جهازك" value="A.png" class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm outline-none" />
-          <label for="pImageFile" style="position:relative;display:inline-flex;overflow:hidden" class="relative inline-flex items-center justify-center overflow-hidden bg-zinc-800 hover:bg-zinc-700 text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer text-center">
+          <label for="productImageInput" class="inline-flex items-center justify-center bg-zinc-800 hover:bg-zinc-700 text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer text-center">
             رفع صورة من الجهاز
-            <input id="pImageFile" type="file" accept="image/*" onchange="uploadLocalImage(event, 'pImage')" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;z-index:5" class="absolute inset-0 z-[5] h-full w-full cursor-pointer opacity-0" />
           </label>
+          <input id="productImageInput" type="file" accept="image/*,.png,.jpg,.jpeg,.webp" style="display:none" onchange="uploadLocalImage(event, 'pImage')" />
         </div>
         <img id="pImagePreview" alt="معاينة صورة المنتج" class="hidden h-20 w-20 rounded-xl border border-amber-500/25 bg-black object-contain" />
         <textarea id="pDesc" rows="2" placeholder="وصف المنتج ومكوناته..." class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none"></textarea>
@@ -104,10 +104,10 @@
         <input id="bSub" type="text" placeholder="النص الفرعي للبنر" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none" />
         <div class="flex gap-2">
           <input id="bImg" type="text" placeholder="صورة البنر (مثلاً A.png)" value="A.png" class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none" />
-          <label for="bImageFile" style="position:relative;display:inline-flex;overflow:hidden" class="relative inline-flex items-center justify-center overflow-hidden bg-zinc-800 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">
+          <label for="bannerImageInput" class="inline-flex items-center justify-center bg-zinc-800 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">
             اختر صورة
-            <input id="bImageFile" type="file" accept="image/*" onchange="uploadLocalImage(event, 'bImg')" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;z-index:5" class="absolute inset-0 z-[5] h-full w-full cursor-pointer opacity-0" />
           </label>
+          <input id="bannerImageInput" type="file" accept="image/*,.png,.jpg,.jpeg,.webp" style="display:none" onchange="uploadLocalImage(event, 'bImg')" />
         </div>
         <img id="bImagePreview" alt="معاينة صورة البنر" class="hidden h-20 w-32 rounded-xl border border-amber-500/25 bg-black object-contain" />
         <button onclick="addBanner()" class="w-full gold-gradient text-black font-bold py-2.5 rounded-xl text-xs">إضافة بنر</button>
@@ -177,8 +177,8 @@
       <img id="receiptFullImage" class="receipt-full rounded-xl border border-amber-500/30" alt="سند التحويل" onclick="toggleReceiptZoom()" />
     </div>
   </div>
-  <script src="config.js?v=20261206-4"></script>
-  <script src="shared.js?v=20261206-3"></script>
+  <script src="config.js?v=20261206-6"></script>
+  <script src="shared.js?v=20261206-6"></script>
   <script>
     const localAdminPassword = getStoreData().settings.adminPass;
     let store = cloneDefaultData();
@@ -404,6 +404,6 @@
       showToast("تم حفظ الإعدادات بنجاح.", "success");
     }
   </script>
-  <script src="admin-controls.js?v=20261206-3"></script>
+  <script src="admin-controls.js?v=20261206-6"></script>
 </body>
 </html>
