@@ -62,18 +62,30 @@ function renderAll() {
 function renderOrders() {
   const list = document.getElementById("adminOrdersList");
   if (!list) return;
-  const orders = Array.isArray(store.orders) ? store.orders : [];
-  const newCount = orders.filter(function (order) { return order.isNew === true; }).length;
+  const allOrders = Array.isArray(store.orders) ? store.orders : [];
+  const newCount = allOrders.filter(function (order) { return order.isNew === true; }).length;
+  const query = (document.getElementById("ordersSearch")?.value || "").trim().toLowerCase();
+  const digits = query.replace(/\D/g, "");
+  const orders = allOrders.map(function (order, orderIndex) { return { order: order, orderIndex: orderIndex }; })
+    .filter(function (entry) {
+      if (!query) return true;
+      const order = entry.order;
+      return String(order.orderNumber || order.orderCode || "").toLowerCase().includes(query) ||
+        String(order.customerName || order.customer || "").toLowerCase().includes(query) ||
+        (digits && String(order.phone || "").replace(/\D/g, "").includes(digits));
+    });
   const badge = document.getElementById("newOrderBadge");
   if (badge) {
     badge.textContent = String(newCount);
     badge.classList.toggle("hidden", newCount === 0);
   }
   if (!orders.length) {
-    list.innerHTML = '<div class="text-center py-10 text-zinc-500 text-sm">لا توجد طلبات مسجلة بعد</div>';
+    list.innerHTML = '<div class="text-center py-10 text-zinc-500 text-sm">' + (query ? "لا توجد طلبات مطابقة للبحث" : "لا توجد طلبات مسجلة بعد") + '</div>';
     return;
   }
-  list.innerHTML = orders.map(function (order, orderIndex) {
+  list.innerHTML = orders.map(function (entry) {
+    const order = entry.order;
+    const orderIndex = entry.orderIndex;
     const code = order.orderCode || "#WS-" + String(order.id || "").slice(-4);
     const codeArg = String(orderIndex);
     const items = (order.items || []).map(function (item) {
@@ -172,7 +184,7 @@ async function saveSettings(showNotice) {
   if (nextAdminPass !== oldAdminPass) {
     const passwordSaved = await firebaseCloud.updateAdminPassword(nextAdminPass);
     if (!passwordSaved && sessionStorage.getItem("wesam_auth_local") !== "1") {
-      alert("تعذر تحديث كلمة مرور الإدارة في مستند private/admin؛ لم تُحفظ الإعدادات.");
+      console.warn("Admin password was not updated in the private document.");
       document.getElementById("setAdminPass").value = oldAdminPass;
       return;
     }
@@ -187,9 +199,7 @@ async function saveSettings(showNotice) {
   s.trackingEnabled = document.getElementById("setTrackingEnabled").checked;
   store = saveStoreData(store);
   renderAll();
-  if (showNotice === true) alert(sessionStorage.getItem("wesam_auth_local") === "1"
-    ? "تم حفظ الإعدادات محلياً فقط؛ سجّل الدخول السحابي لمزامنتها."
-    : "تم حفظ الإعدادات ومزامنتها مع واجهة المتجر.");
+  if (showNotice === true) alert("تم حفظ الإعدادات.");
 }
 
 function updateOrderStatus(orderIndex, status) {
@@ -199,7 +209,7 @@ function updateOrderStatus(orderIndex, status) {
   order.isNew = false;
   store = saveStoreData(store);
   if (sessionStorage.getItem("wesam_auth_local") !== "1") firebaseCloud.updateOrder(order).then(function (ok) {
-    if (!ok) alert("تعذر تحديث حالة الطلب في Firestore. تحقق من صلاحية UID الإدارة.");
+    if (!ok) console.warn("Order status remains in the local cache until cloud access is restored.");
   });
   renderOrders();
 }
@@ -239,10 +249,6 @@ window.addEventListener("storage", function (event) {
   if (event.key !== "alwesam_store_v1") return;
   store = getStoreData();
   renderAll();
-});
-
-window.addEventListener("firebase-write-error", function (event) {
-  alert(event.detail || "تعذر الحفظ في Firestore.");
 });
 
 firebaseCloud.setListeners(function (next) { store = next; if (sessionStorage.getItem("wesam_auth") === "1") renderAll(); },

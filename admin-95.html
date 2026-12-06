@@ -29,6 +29,7 @@
         <p class="text-xs text-zinc-400 mt-1">أدخل رمز المرور الخاص بصاحب المتجر</p>
       </div>
       <input id="passInput" type="password" placeholder="كلمة المرور" class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-400 rounded-xl px-4 py-3 text-center text-sm outline-none" />
+      <p id="loginError" class="hidden rounded-lg bg-red-950/50 px-3 py-2 text-xs font-bold text-red-300" role="alert"></p>
       <button onclick="checkLogin()" class="w-full gold-gradient text-black font-extrabold py-3 rounded-xl text-sm">دخول الإدارة</button>
     </div>
   </div>
@@ -109,6 +110,7 @@
     </section>
 
     <section id="tab-orders" class="tab-section hidden space-y-3">
+      <input id="ordersSearch" type="search" oninput="renderOrders()" placeholder="ابحث برقم الطلب أو اسم العميل أو رقم الجوال" class="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-amber-400" />
       <div id="adminOrdersList" class="space-y-3"></div>
     </section>
 
@@ -177,24 +179,38 @@
     async function checkLogin() {
       const password = document.getElementById("passInput").value;
       const localPassword = store.settings.adminPass || "Wesam@2026";
-      try {
-        await firebaseCloud.verifyAdminPassword(password);
+      const errorBox = document.getElementById("loginError");
+      errorBox.classList.add("hidden");
+      errorBox.textContent = "";
+      if (!password) {
+        errorBox.textContent = "كلمة المرور غير صحيحة";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+      function enterLocal() {
+        firebaseCloud.useLocalMode();
+        sessionStorage.setItem("wesam_auth", "1");
+        sessionStorage.setItem("wesam_auth_local", "1");
+        openAdmin();
+      }
+      function enterCloud() {
         store.settings.adminPass = password;
-        if (!(await firebaseCloud.saveStore(store))) throw new Error("تعذر حفظ بيانات المتجر. تحقق من UID الإدارة وقواعد Firestore.");
         sessionStorage.setItem("wesam_auth", "1");
         sessionStorage.removeItem("wesam_auth_local");
         openAdmin();
-      } catch (error) {
-        if (password && password === localPassword) {
-          firebaseCloud.useLocalMode();
-          sessionStorage.setItem("wesam_auth", "1");
-          sessionStorage.setItem("wesam_auth_local", "1");
-          openAdmin();
-          alert("تعذر إكمال التحقق السحابي (" + (error.message || "خطأ اتصال") + ")؛ فُتحت اللوحة بالبيانات المحلية فقط. سجّل الدخول السحابي لاحقاً لمزامنة التغييرات.");
-          return;
-        }
-        alert(error.message || "تعذر التحقق من صلاحية لوحة الإدارة.");
+        firebaseCloud.saveStore(store).then(function (saved) { if (!saved) enterLocal(); });
       }
+      if (password === localPassword) {
+        sessionStorage.setItem("wesam_auth", "1");
+        sessionStorage.removeItem("wesam_auth_local");
+        openAdmin();
+        firebaseCloud.verifyAdminPassword(password).then(enterCloud).catch(function () { enterLocal(); });
+        return;
+      }
+      firebaseCloud.verifyAdminPassword(password).then(enterCloud).catch(function () {
+        errorBox.textContent = "كلمة المرور غير صحيحة";
+        errorBox.classList.remove("hidden");
+      });
     }
 
     function logout() { sessionStorage.removeItem("wesam_auth"); sessionStorage.removeItem("wesam_auth_local"); location.reload(); }
@@ -206,12 +222,11 @@
     }
 
     if (sessionStorage.getItem("wesam_auth") === "1") {
-      if (sessionStorage.getItem("wesam_auth_local") === "1") openAdmin();
+      if (sessionStorage.getItem("wesam_auth_local") === "1") { firebaseCloud.useLocalMode(); openAdmin(); }
       else firebaseCloud.verifyAdminPassword(store.settings.adminPass).then(openAdmin).catch(function () {
         firebaseCloud.useLocalMode();
         sessionStorage.setItem("wesam_auth_local", "1");
         openAdmin();
-        alert("تعذر استعادة الجلسة السحابية؛ تعمل اللوحة الآن على البيانات المحلية فقط.");
       });
     }
 

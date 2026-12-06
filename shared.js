@@ -111,7 +111,7 @@ function saveStoreData(data) {
   localStorage.setItem("alwesam_store_v1", JSON.stringify(normalized));
   if (window.firebaseCloud && window.firebaseCloud.isAdmin()) {
     window.firebaseCloud.saveStore(normalized).then(function (ok) {
-      if (!ok) window.dispatchEvent(new CustomEvent("firebase-write-error", { detail: "تعذر حفظ تغييرات المتجر في Firestore." }));
+      if (!ok) console.warn("Store change remains in the local cache until cloud access is restored.");
     });
   }
   return normalized;

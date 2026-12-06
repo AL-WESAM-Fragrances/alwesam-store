@@ -45,7 +45,7 @@ function renderBanners() {
   track.innerHTML = banners.map(function (banner, index) {
     const active = index === bannerIdx;
     return '<article class="banner-slide ' + (active ? 'is-active' : '') + '" aria-hidden="' + String(!active) + '">' +
-      '<img src="' + escapeHtml(banner.image || "A.png") + '" alt="' + escapeHtml(banner.title || "بنر المتجر") + '" class="h-full w-full object-cover object-center" />' +
+      '<img src="' + escapeHtml(banner.image || "A.png") + '" alt="' + escapeHtml(banner.title || "بنر المتجر") + '" class="h-full w-full object-contain object-center bg-[#0d0d0d]" />' +
       '<div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent px-5 pb-9 pt-16">' +
       '<span class="mb-1 block text-[11px] font-bold text-amber-400">حصرياً لدى ' + escapeHtml(settings().storeName) + '</span>' +
       '<h2 class="text-xl font-black text-white sm:text-2xl">' + escapeHtml(banner.title || "") + '</h2>' +
@@ -124,7 +124,7 @@ function renderProducts() {
   grid.innerHTML = filtered.map(function (product) {
     return '<article class="flex flex-col justify-between overflow-hidden rounded-2xl border border-amber-500/25 bg-zinc-900/80 shadow-lg transition hover:border-amber-400/60">' +
       '<div onclick="openProductModal(' + Number(product.id) + ')" class="group relative h-44 cursor-pointer overflow-hidden bg-zinc-950">' +
-      '<img src="' + escapeHtml(product.image) + '" alt="' + escapeHtml(product.name) + '" class="h-full w-full object-cover transition duration-500 group-hover:scale-105" />' +
+      '<img src="' + escapeHtml(product.image) + '" alt="' + escapeHtml(product.name) + '" class="h-full w-full object-contain bg-[#0d0d0d]" />' +
       '<span class="absolute right-2 top-2 rounded-full border border-amber-500/30 bg-black/75 px-2 py-0.5 text-[10px] font-bold text-amber-300">' + escapeHtml(product.gender) + '</span>' +
       (product.stock <= 5 ? '<span class="absolute bottom-2 left-2 rounded-md border border-red-500/30 bg-red-950/90 px-2 py-0.5 text-[10px] font-bold text-red-300">متبقي ' + Number(product.stock) + ' فقط</span>' : '') +
       '</div><div class="flex flex-1 flex-col justify-between space-y-2.5 p-3"><div><h3 onclick="openProductModal(' + Number(product.id) + ')" class="line-clamp-1 cursor-pointer text-sm font-bold text-white">' + escapeHtml(product.name) + '</h3>' +
@@ -249,7 +249,7 @@ function updateCartUI() {
   let total = 0;
   list.innerHTML = cart.map(function (item) {
     total += Number(item.price) * item.qty;
-    return '<div class="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-2.5"><img src="' + escapeHtml(item.image) + '" class="h-14 w-14 rounded-lg bg-black object-cover" />' +
+    return '<div class="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-2.5"><img src="' + escapeHtml(item.image) + '" class="h-14 w-14 rounded-lg bg-[#0d0d0d] object-contain" />' +
       '<div class="flex-1"><h4 class="text-xs font-bold text-white">' + escapeHtml(item.name) + '</h4><p class="mt-0.5 text-xs font-bold text-amber-400">' +
       Number(item.price * item.qty).toLocaleString() + ' ر.ي</p></div><div class="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1">' +
       '<button onclick="changeQty(' + Number(item.id) + ',1)" class="px-1 font-bold text-amber-400">+</button><span class="text-xs font-bold">' + item.qty + '</span>' +
@@ -421,15 +421,17 @@ async function submitOrder() {
     store = saveStoreData(store);
   } catch (error) {
     store.orders.shift();
-    submit.disabled = false;
-    return alert("تعذر حفظ الطلب محلياً. جرّب صورة سند أصغر أو أفرغ مساحة المتصفح.");
+    console.warn("Local order cache is full; continuing with the cloud save attempt.", error);
   }
-  const synced = await firebaseCloud.saveOrder(order);
   currentOrderCode = order.orderNumber || order.orderCode;
   currentOrderMessage = orderMessage(order);
   document.getElementById("confirmedOrderCode").textContent = currentOrderCode;
-  if (!synced) alert("تعذر رفع الطلب إلى السحابة. تم الاحتفاظ به محلياً؛ تحقق من اتصال Firebase وصلاحيات إنشاء الطلب.");
-  else store = saveStoreData(store);
+  firebaseCloud.saveOrder(order).then(function () {
+    currentOrderCode = order.orderNumber || order.orderCode;
+    currentOrderMessage = orderMessage(order);
+    document.getElementById("confirmedOrderCode").textContent = currentOrderCode;
+    store = saveStoreData(store);
+  }).catch(function (error) { console.warn("Order sync is pending.", error); });
   const waButton = document.getElementById("confirmationWhatsApp");
   const siteButton = document.getElementById("confirmationSiteButton");
   waButton.classList.toggle("hidden", settings().orderMode === "site");
@@ -476,7 +478,7 @@ async function trackOrder() {
     if (cloudOrder) {
       result.innerHTML = '<div class="rounded-xl border border-amber-500/25 bg-zinc-900 p-3"><div class="flex justify-between text-sm"><strong class="text-amber-300">' +
         escapeHtml(cloudOrder.orderNumber || code) + '</strong><strong class="text-white">' + escapeHtml(cloudOrder.status || "قيد المراجعة") +
-        '</strong></div><p class="mt-1 text-xs text-zinc-400">حالة الطلب من السجل السحابي</p></div>';
+        '</strong></div><p class="mt-1 text-xs text-zinc-400">حالة الطلب الحالية</p></div>';
       return;
     }
   }
