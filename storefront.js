@@ -20,7 +20,10 @@ function escapeHtml(value) {
 }
 
 function init() {
-  document.body.style.backgroundColor = settings().bgColor || "#09090b";
+  const themeColor = settings().bgColor || "#09090b";
+  document.body.style.backgroundColor = themeColor;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.setAttribute("content", themeColor);
   document.getElementById("storeTitle").textContent = settings().storeName;
   document.getElementById("storeSubtitle").textContent = settings().storeTagline;
   document.getElementById("marqueeBar").textContent = settings().marqueeText;
@@ -541,7 +544,11 @@ window.addEventListener("storage", function (event) {
   init();
 });
 
-firebaseCloud.setListeners(function (next) { store = next; bannerIdx = 0; init(); }, null);
+firebaseCloud.setListeners(function (next) {
+  store = normalizeStoreData(next);
+  bannerIdx = 0;
+  init();
+}, null);
 installCategoryDelegation();
 firebaseCloud.initialize();
 init();

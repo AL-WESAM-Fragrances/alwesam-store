@@ -109,7 +109,9 @@ function getStoreData() {
 function saveStoreData(data) {
   const normalized = normalizeStoreData(data);
   localStorage.setItem("alwesam_store_v1", JSON.stringify(normalized));
-  if (window.firebaseCloud && window.firebaseCloud.isAdmin()) {
+  const adminSession = window.firebaseCloud &&
+    (window.firebaseCloud.isAdmin() || sessionStorage.getItem("wesam_auth") === "1");
+  if (adminSession) {
     const status = document.getElementById("cloudSaveStatus");
     if (status) {
       status.textContent = "جاري الحفظ...";
@@ -248,6 +250,14 @@ window.firebaseCloud = (function () {
           throw new Error("كلمة المرور غير صحيحة.");
         }
         owner = true;
+        try {
+          const storeSnap = await api.getDocFromServer(cloudStoreRef());
+          if (!storeSnap.exists()) {
+            await api.setDoc(cloudStoreRef(), publicStore(getStoreData()), { merge: true });
+          }
+        } catch (storeError) {
+          console.warn("Default store document was not created:", storeError.code || storeError.message);
+        }
         listenOrders();
         return true;
       } catch (error) {

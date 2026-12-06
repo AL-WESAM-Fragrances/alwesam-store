@@ -242,7 +242,7 @@ function resetBankForm() {
   document.getElementById("saveBankButton").textContent = "إضافة حساب";
 }
 
-function saveBankAccount() {
+async function saveBankAccount() {
   const bank = document.getElementById("bankInputName").value.trim();
   const name = document.getElementById("bankInputRecipient").value.trim();
   const number = document.getElementById("bankInputNumber").value.trim();
@@ -256,8 +256,8 @@ function saveBankAccount() {
     store.settings.bankAccounts.push({ id: Date.now(), bank: bank, name: name, number: number });
   }
   store = saveStoreData(store);
-  resetBankForm();
   renderAll();
+  if (await saveStoreData.lastCloudSave) resetBankForm();
 }
 
 function editBankAccount(id) {
@@ -271,13 +271,14 @@ function editBankAccount(id) {
   document.getElementById("tab-settings").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function deleteBankAccount(id) {
+async function deleteBankAccount(id) {
   if (!confirm("هل تريد حذف هذا الحساب؟")) return;
   store.settings.bankAccounts = (store.settings.bankAccounts || []).filter(function (item) {
     return Number(item.id) !== Number(id);
   });
   store = saveStoreData(store);
   renderAll();
+  await saveStoreData.lastCloudSave;
 }
 
 async function saveSettings(showNotice) {

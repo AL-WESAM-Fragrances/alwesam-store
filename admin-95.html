@@ -159,7 +159,7 @@
       </div>
 
       <label class="block text-xs text-zinc-400">لون خلفية المتجر</label>
-      <input id="setBgColor" type="color" class="w-full h-10 bg-zinc-950 border border-zinc-800 rounded-xl cursor-pointer" />
+      <input id="setBgColor" type="color" onchange="saveSettings()" class="w-full h-10 bg-zinc-950 border border-zinc-800 rounded-xl cursor-pointer" />
       <label class="block text-xs text-zinc-400">تغيير كلمة مرور لوحة الإدارة</label>
       <input id="setAdminPass" type="password" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm outline-none" />
       <button onclick="saveSettings(true)" class="w-full gold-gradient text-black font-extrabold py-3 rounded-xl text-sm">حفظ الإعدادات</button>
