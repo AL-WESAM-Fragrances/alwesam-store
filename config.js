@@ -1,5 +1,5 @@
 // إعدادات Firebase الخاصة بواجهة الويب (ليست بيانات اعتماد سرية).
-window.FIREBASE_CONFIG = {
+const firebaseConfig = {
   apiKey: "AIzaSyAa0nteSjCsaGQ-ZJy0P6OvNPUsJKDsxE",
   authDomain: "alwesam-store-5c08e.firebaseapp.com",
   projectId: "alwesam-store-5c08e",
@@ -7,6 +7,7 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "128770187993",
   appId: "1:128770187993:web:40f00e3232b193e07d94c8"
 };
+window.FIREBASE_CONFIG = firebaseConfig;
 window.STORE_DEFAULTS = {
   name: "الوسام للعطور",
   whatsapp: "967700000000",
