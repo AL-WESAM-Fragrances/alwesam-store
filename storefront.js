@@ -92,21 +92,46 @@ function goToBanner(index, direction) {
 function renderCategories() {
   const categories = ["الكل"].concat(store.categories || []);
   document.getElementById("categoryTabs").innerHTML = categories.map(function (category) {
-    return '<button onclick="setCategory(' + JSON.stringify(category) + ')" class="px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition ' +
+    return '<button type="button" data-category="' + escapeHtml(category) + '" class="px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition ' +
       (activeCategory === category ? 'gold-gradient text-black shadow-md' : 'bg-zinc-900 text-zinc-300 border border-zinc-800') + '">' + escapeHtml(category) + '</button>';
   }).join("");
 }
 
-function setCategory(category) { activeCategory = category; renderCategories(); renderProducts(); }
+function setCategory(category) {
+  activeCategory = category;
+  const search = document.getElementById("searchInput");
+  if (search) search.value = "";
+  renderCategories();
+  setGender("الكل");
+}
 
 function setGender(gender) {
   activeGender = gender;
-  document.querySelectorAll(".gender-btn").forEach(function (button) {
-    const active = button.dataset.val === gender;
+  document.querySelectorAll("#genderTabs [data-gender]").forEach(function (button) {
+    const active = button.dataset.gender === gender;
     button.className = "gender-btn px-3.5 py-1 rounded-full text-xs font-bold border transition " +
       (active ? "border-amber-400 bg-amber-400/15 text-amber-300" : "border-zinc-800 bg-zinc-900/60 text-zinc-400");
   });
   renderProducts();
+}
+
+function installCategoryDelegation() {
+  const categoryTabs = document.getElementById("categoryTabs");
+  const genderTabs = document.getElementById("genderTabs");
+  if (categoryTabs && !categoryTabs.dataset.delegationReady) {
+    categoryTabs.dataset.delegationReady = "1";
+    categoryTabs.addEventListener("click", function (event) {
+      const button = event.target.closest("button[data-category]");
+      if (button && categoryTabs.contains(button)) setCategory(button.dataset.category);
+    });
+  }
+  if (genderTabs && !genderTabs.dataset.delegationReady) {
+    genderTabs.dataset.delegationReady = "1";
+    genderTabs.addEventListener("click", function (event) {
+      const button = event.target.closest("button[data-gender]");
+      if (button && genderTabs.contains(button)) setGender(button.dataset.gender);
+    });
+  }
 }
 
 function renderProducts() {
@@ -517,5 +542,6 @@ window.addEventListener("storage", function (event) {
 });
 
 firebaseCloud.setListeners(function (next) { store = next; bannerIdx = 0; init(); }, null);
+installCategoryDelegation();
 init();
 firebaseCloud.initialize(false);
