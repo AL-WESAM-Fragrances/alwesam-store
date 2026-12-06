@@ -1,5 +1,112 @@
 const ORDER_STATUSES = ["قيد المراجعة", "تم تأكيد الدفع", "جاري التوصيل", "مكتمل", "ملغي"];
 
+function compressAdminImage(file) {
+  return new Promise(function (resolve, reject) {
+    if (!file || !file.type || !file.type.startsWith("image/")) return reject(new Error("invalid"));
+    const reader = new FileReader();
+    reader.onerror = function () { reject(new Error("read")); };
+    reader.onload = function () {
+      const image = new Image();
+      image.onerror = function () { reject(new Error("image")); };
+      image.onload = function () {
+        let scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+        for (let attempt = 0; attempt < 10; attempt++) {
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.width * scale));
+          canvas.height = Math.max(1, Math.round(image.height * scale));
+          const context = canvas.getContext("2d");
+          if (!context) return reject(new Error("canvas"));
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          let data = canvas.toDataURL("image/webp", 0.75);
+          if (!data.startsWith("data:image/webp")) data = canvas.toDataURL("image/jpeg", 0.75);
+          if (data.length < 150 * 1024) return resolve(data);
+          scale *= 0.78;
+        }
+        reject(new Error("large"));
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadLocalImage(event, targetId) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  try {
+    document.getElementById(targetId).value = await compressAdminImage(file);
+  } catch (_) {
+    alert("تعذر تجهيز الصورة. اختر صورة أصغر أو بصيغة أخرى.");
+  } finally {
+    event.target.value = "";
+  }
+}
+
+async function saveProduct() {
+  const id = document.getElementById("editProdId").value;
+  const product = {
+    id: id ? Number(id) : Date.now(),
+    name: document.getElementById("pName").value.trim(),
+    price: Number(document.getElementById("pPrice").value),
+    size: document.getElementById("pSize").value.trim(),
+    stock: Number(document.getElementById("pStock").value) || 1,
+    category: document.getElementById("pCategory").value,
+    gender: document.getElementById("pGender").value,
+    image: document.getElementById("pImage").value.trim() || "A.png",
+    description: document.getElementById("pDesc").value.trim()
+  };
+  if (!product.name || !product.price) return alert("يرجى إدخال اسم المنتج والسعر");
+  if (id) {
+    const index = store.products.findIndex(function (item) { return Number(item.id) === Number(id); });
+    if (index >= 0) store.products[index] = product;
+  } else store.products.unshift(product);
+  store = saveStoreData(store);
+  renderAll();
+  if (!(await saveStoreData.lastCloudSave)) return;
+  document.getElementById("editProdId").value = "";
+  document.getElementById("pName").value = "";
+  document.getElementById("pPrice").value = "";
+  document.getElementById("pDesc").value = "";
+  renderAll();
+}
+
+async function addBanner() {
+  const title = document.getElementById("bTitle").value.trim();
+  const subtitle = document.getElementById("bSub").value.trim();
+  const image = document.getElementById("bImg").value.trim() || "A.png";
+  if (!title) return alert("اكتب عنوان البنر");
+  store.banners.push({ id: Date.now(), title: title, subtitle: subtitle, image: image });
+  store = saveStoreData(store);
+  renderAll();
+  await saveStoreData.lastCloudSave;
+  document.getElementById("bTitle").value = "";
+  document.getElementById("bSub").value = "";
+  renderAll();
+}
+
+async function deleteBanner(index) {
+  store.banners.splice(Number(index), 1);
+  store = saveStoreData(store);
+  renderAll();
+  await saveStoreData.lastCloudSave;
+}
+
+async function addCategory() {
+  const category = document.getElementById("newCatName").value.trim();
+  if (!category || store.categories.includes(category)) return;
+  store.categories.push(category);
+  store = saveStoreData(store);
+  renderAll();
+  if (await saveStoreData.lastCloudSave) document.getElementById("newCatName").value = "";
+}
+
+async function deleteCategory(index) {
+  store.categories.splice(Number(index), 1);
+  store = saveStoreData(store);
+  renderAll();
+  await saveStoreData.lastCloudSave;
+}
+
 function adminEscape(value) {
   return String(value == null ? "" : value).replace(/[&<>"']/g, function (char) {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
@@ -198,8 +305,11 @@ async function saveSettings(showNotice) {
   s.freeShippingThreshold = Math.max(0, Number(document.getElementById("setFreeShippingThreshold").value) || 0);
   s.trackingEnabled = document.getElementById("setTrackingEnabled").checked;
   store = saveStoreData(store);
-  renderAll();
-  if (showNotice === true) alert("تم حفظ الإعدادات.");
+  const saved = await saveStoreData.lastCloudSave;
+  if (saved) {
+    renderAll();
+    if (showNotice === true) alert("تم حفظ الإعدادات.");
+  }
 }
 
 function updateOrderStatus(orderIndex, status) {

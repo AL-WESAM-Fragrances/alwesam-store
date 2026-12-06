@@ -543,5 +543,5 @@ window.addEventListener("storage", function (event) {
 
 firebaseCloud.setListeners(function (next) { store = next; bannerIdx = 0; init(); }, null);
 installCategoryDelegation();
+firebaseCloud.initialize();
 init();
-firebaseCloud.initialize(false);

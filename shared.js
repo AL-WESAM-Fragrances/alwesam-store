@@ -110,16 +110,32 @@ function saveStoreData(data) {
   const normalized = normalizeStoreData(data);
   localStorage.setItem("alwesam_store_v1", JSON.stringify(normalized));
   if (window.firebaseCloud && window.firebaseCloud.isAdmin()) {
-    window.firebaseCloud.saveStore(normalized).then(function (ok) {
+    const status = document.getElementById("cloudSaveStatus");
+    if (status) {
+      status.textContent = "جاري الحفظ...";
+      status.classList.remove("hidden", "text-emerald-300", "text-red-300");
+      status.classList.add("text-amber-200");
+    }
+    saveStoreData.lastCloudSave = window.firebaseCloud.saveStore(normalized).then(function (ok) {
+      if (status) {
+        status.textContent = ok ? "تم الحفظ ونشر التحديث لجميع الزبائن" : "تعذر حفظ التحديث الآن. يرجى المحاولة مجدداً.";
+        status.classList.toggle("text-emerald-300", ok);
+        status.classList.toggle("text-red-300", !ok);
+        status.classList.remove("text-amber-200");
+      }
       if (!ok) console.warn("Store change remains in the local cache until cloud access is restored.");
+      return ok;
     });
+  } else {
+    saveStoreData.lastCloudSave = Promise.resolve(false);
   }
   return normalized;
 }
+saveStoreData.lastCloudSave = Promise.resolve(false);
 
 // Firebase anonymous sessions: Firestore rules decide which UID is the owner.
 window.firebaseCloud = (function () {
-  let api = null, db = null, auth = null, started = false, owner = false, orderListenerStarted = false, initPromise = null;
+  let api = null, db = null, auth = null, firebaseApp = null, started = false, owner = false, orderListenerStarted = false, initPromise = null, authReady = Promise.resolve(null);
   let storeUnsubscribe = null, ordersUnsubscribe = null;
   let storeWriteQueue = Promise.resolve();
   let onStore = null, onOrders = null;
@@ -156,29 +172,18 @@ window.firebaseCloud = (function () {
     if (!config || !config.apiKey || !config.projectId) return false;
     try {
       if (!api) {
-        const [appSdk, fs, authSdk] = await Promise.all([
+        const [appSdk, fs] = await Promise.all([
           import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js"),
-          import("https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js"),
-          import("https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js")
+          import("https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js")
         ]);
-        const app = appSdk.getApps().length ? appSdk.getApp() : appSdk.initializeApp(config);
-        db = fs.getFirestore(app);
-        auth = authSdk.getAuth(app);
-        api = { ...fs, ...authSdk };
-      }
-      if (!auth.currentUser) {
-        await new Promise(function (resolve, reject) {
-          let unsubscribe = null;
-          unsubscribe = api.onAuthStateChanged(auth, function (user) {
-            if (unsubscribe) unsubscribe();
-            if (user) resolve(user);
-            else api.signInAnonymously(auth).then(resolve, reject);
-          }, reject);
-        });
+        firebaseApp = appSdk.getApps().length ? appSdk.getApp() : appSdk.initializeApp(config);
+        db = fs.getFirestore(firebaseApp);
+        api = { ...fs };
       }
       if (!started) {
         started = true;
         storeUnsubscribe = api.onSnapshot(cloudStoreRef(), snap => {
+          if (snap.metadata && snap.metadata.fromCache) return;
           if (!snap.exists()) return;
           const local = getStoreData(), cloud = snap.data();
           const merged = normalizeStoreData({ ...local, ...cloud, orders: local.orders,
@@ -187,7 +192,28 @@ window.firebaseCloud = (function () {
           if (onStore) onStore(merged);
         }, error => console.warn("Firestore store listener:", error.code || error.message));
       }
-      listenOrders();
+      authReady = import("https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js").then(function (authSdk) {
+        auth = authSdk.getAuth(firebaseApp);
+        api = { ...api, ...authSdk };
+        if (auth.currentUser) return auth.currentUser;
+        return new Promise(function (resolve, reject) {
+          let unsubscribe = null;
+          unsubscribe = api.onAuthStateChanged(auth, function (user) {
+            if (unsubscribe) unsubscribe();
+            if (user) resolve(user);
+            else api.signInAnonymously(auth).then(resolve, reject);
+          }, reject);
+        });
+      });
+      api.getDocFromServer(cloudStoreRef()).then(function (snap) {
+        if (!snap.exists()) return;
+        const local = getStoreData(), cloud = snap.data();
+        const merged = normalizeStoreData({ ...local, ...cloud, orders: local.orders,
+          settings: { ...local.settings, ...(cloud.settings || {}), adminPass: local.settings.adminPass } });
+        localStorage.setItem("alwesam_store_v1", JSON.stringify(merged));
+        if (onStore) onStore(merged);
+      }).catch(error => console.warn("Firestore store refresh:", error.code || error.message));
+      authReady.then(listenOrders).catch(error => console.warn("Firebase authentication is still unavailable:", error.code || error.message));
       return true;
     } catch (error) {
       console.warn("Firebase is unavailable; using local cache:", error.code || error.message);
@@ -211,6 +237,7 @@ window.firebaseCloud = (function () {
     async verifyAdminPassword(password) {
       if (!(await initialize())) throw new Error("تعذر الاتصال بخدمة Firebase.");
       try {
+        await authReady;
         const ref = adminDocRef();
         const snap = await api.getDoc(ref);
         if (!snap.exists() || !snap.data().adminPass) {
@@ -232,7 +259,7 @@ window.firebaseCloud = (function () {
       if (!owner) return false;
       const payload = publicStore(data);
       storeWriteQueue = storeWriteQueue.catch(function () {}).then(function () {
-        return api.setDoc(cloudStoreRef(), payload);
+        return authReady.then(function () { return api.setDoc(cloudStoreRef(), payload, { merge: true }); });
       });
       try { await storeWriteQueue; return true; }
       catch (e) { console.error("تعذر حفظ بيانات المتجر سحابياً:", e.code || e.message); return false; }
