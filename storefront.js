@@ -198,8 +198,8 @@ function closeShareModal() { document.getElementById("shareModal").classList.add
 async function copyProductShare() {
   if (!currentShareProduct) return;
   const text = currentShareProduct.name + " — " + Number(currentShareProduct.price).toLocaleString() + " ر.ي";
-  try { await navigator.clipboard.writeText(text); alert("تم نسخ بيانات المنتج."); }
-  catch (_) { window.prompt("انسخ بيانات المنتج:", text); }
+  try { await navigator.clipboard.writeText(text); showToast("تم نسخ بيانات المنتج.", "success"); }
+  catch (_) { showToast("تعذر النسخ من هذا المتصفح.", "error"); }
 }
 
 function shareProductWhatsApp() {
@@ -328,8 +328,8 @@ function renderBankDetails() {
 async function copyBankNumber(index) {
   const account = (settings().bankAccounts || [])[index];
   if (!account) return;
-  try { await navigator.clipboard.writeText(account.number); alert("تم نسخ رقم الحساب."); }
-  catch (_) { window.prompt("رقم الحساب:", account.number); }
+  try { await navigator.clipboard.writeText(account.number); showToast("تم نسخ رقم الحساب.", "success"); }
+  catch (_) { showToast("تعذر نسخ رقم الحساب من هذا المتصفح.", "error"); }
 }
 
 function compressReceipt(file) {
@@ -371,7 +371,7 @@ async function handleReceiptSelection(event) {
     pendingReceiptData = "";
     event.target.value = "";
     document.getElementById("receiptPreviewWrap").classList.add("hidden");
-    alert(error.message);
+    showToast(error.message, "error");
   } finally {
     submit.disabled = false;
   }
@@ -412,11 +412,11 @@ async function submitOrder() {
   const name = document.getElementById("custName").value.trim();
   const phone = document.getElementById("custPhone").value.trim();
   const address = document.getElementById("custAddress").value.trim();
-  if (!name || !phone || !address) return alert("يرجى تعبئة الاسم ورقم الجوال والعنوان لإتمام الطلب.");
-  if (!cart.length) return alert("أضف منتجاً واحداً على الأقل إلى السلة.");
-  if (!settings().codEnabled && !settings().bankEnabled) return alert("لا توجد طريقة دفع مفعلة حالياً.");
-  if (paymentMethod === "تحويل بنكي" && !settings().bankEnabled) return alert("التحويل البنكي غير متاح حالياً.");
-  if (paymentMethod === "تحويل بنكي" && !pendingReceiptData) return alert("أرفق صورة سند التحويل لإتمام الطلب.");
+  if (!name || !phone || !address) return showToast("يرجى تعبئة الاسم ورقم الجوال والعنوان لإتمام الطلب.", "error");
+  if (!cart.length) return showToast("أضف منتجاً واحداً على الأقل إلى السلة.", "error");
+  if (!settings().codEnabled && !settings().bankEnabled) return showToast("لا توجد طريقة دفع مفعلة حالياً.", "error");
+  if (paymentMethod === "تحويل بنكي" && !settings().bankEnabled) return showToast("التحويل البنكي غير متاح حالياً.", "error");
+  if (paymentMethod === "تحويل بنكي" && !pendingReceiptData) return showToast("أرفق صورة سند التحويل لإتمام الطلب.", "error");
   const submit = document.getElementById("submitOrderBtn");
   submit.disabled = true;
   const ref = document.getElementById("transferRef").value.trim();
@@ -474,8 +474,8 @@ async function submitOrder() {
 
 async function copyOrderCode() {
   if (!currentOrderCode) return;
-  try { await navigator.clipboard.writeText(currentOrderCode); alert("تم نسخ رقم الطلب."); }
-  catch (_) { window.prompt("انسخ رقم الطلب:", currentOrderCode); }
+  try { await navigator.clipboard.writeText(currentOrderCode); showToast("تم نسخ رقم الطلب.", "success"); }
+  catch (_) { showToast("تعذر نسخ رقم الطلب من هذا المتصفح.", "error"); }
 }
 
 function sendOrderWhatsApp() {

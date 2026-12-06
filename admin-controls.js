@@ -36,7 +36,7 @@ async function uploadLocalImage(event, targetId) {
   try {
     document.getElementById(targetId).value = await compressAdminImage(file);
   } catch (_) {
-    alert("تعذر تجهيز الصورة. اختر صورة أصغر أو بصيغة أخرى.");
+    showToast("تعذر تجهيز الصورة. اختر صورة أصغر أو بصيغة أخرى.", "error");
   } finally {
     event.target.value = "";
   }
@@ -55,7 +55,7 @@ async function saveProduct() {
     image: document.getElementById("pImage").value.trim() || "A.png",
     description: document.getElementById("pDesc").value.trim()
   };
-  if (!product.name || !product.price) return alert("يرجى إدخال اسم المنتج والسعر");
+  if (!product.name || !product.price) return showToast("يرجى إدخال اسم المنتج والسعر.", "error");
   if (id) {
     const index = store.products.findIndex(function (item) { return Number(item.id) === Number(id); });
     if (index >= 0) store.products[index] = product;
@@ -68,20 +68,22 @@ async function saveProduct() {
   document.getElementById("pPrice").value = "";
   document.getElementById("pDesc").value = "";
   renderAll();
+  showToast("تم حفظ المنتج.", "success");
 }
 
 async function addBanner() {
   const title = document.getElementById("bTitle").value.trim();
   const subtitle = document.getElementById("bSub").value.trim();
   const image = document.getElementById("bImg").value.trim() || "A.png";
-  if (!title) return alert("اكتب عنوان البنر");
-  store.banners.push({ id: Date.now(), title: title, subtitle: subtitle, image: image });
+  if (!title && !subtitle && image === "A.png") return showToast("اختر صورة أو أضف عنواناً للبنر.", "error");
+  store.banners.push({ id: Date.now(), title: title || "عرض جديد", subtitle: subtitle, image: image });
   store = saveStoreData(store);
   renderAll();
-  await saveStoreData.lastCloudSave;
+  if (!(await saveStoreData.lastCloudSave)) return;
   document.getElementById("bTitle").value = "";
   document.getElementById("bSub").value = "";
   renderAll();
+  showToast("تم حفظ البنر.", "success");
 }
 
 async function deleteBanner(index) {
@@ -246,7 +248,7 @@ async function saveBankAccount() {
   const bank = document.getElementById("bankInputName").value.trim();
   const name = document.getElementById("bankInputRecipient").value.trim();
   const number = document.getElementById("bankInputNumber").value.trim();
-  if (!bank || !name || !number) return alert("أدخل اسم البنك واسم المستلم ورقم الحساب.");
+  if (!bank || !name || !number) return showToast("أدخل اسم البنك واسم المستلم ورقم الحساب.", "error");
   if (!Array.isArray(store.settings.bankAccounts)) store.settings.bankAccounts = [];
   const editId = Number(document.getElementById("bankEditId").value);
   if (editId) {
@@ -257,7 +259,10 @@ async function saveBankAccount() {
   }
   store = saveStoreData(store);
   renderAll();
-  if (await saveStoreData.lastCloudSave) resetBankForm();
+  if (await saveStoreData.lastCloudSave) {
+    resetBankForm();
+    showToast("تم حفظ الحساب البنكي.", "success");
+  }
 }
 
 function editBankAccount(id) {
@@ -278,7 +283,7 @@ async function deleteBankAccount(id) {
   });
   store = saveStoreData(store);
   renderAll();
-  await saveStoreData.lastCloudSave;
+  if (await saveStoreData.lastCloudSave) showToast("تم حذف الحساب.", "success");
 }
 
 async function saveSettings(showNotice) {
@@ -291,7 +296,7 @@ async function saveSettings(showNotice) {
   const nextAdminPass = document.getElementById("setAdminPass").value.trim() || oldAdminPass;
   if (nextAdminPass !== oldAdminPass) {
     const passwordSaved = await firebaseCloud.updateAdminPassword(nextAdminPass);
-    if (!passwordSaved && sessionStorage.getItem("wesam_auth_local") !== "1") {
+    if (!passwordSaved && safeGetSessionStorage("wesam_auth_local") !== "1") {
       console.warn("Admin password was not updated in the private document.");
       document.getElementById("setAdminPass").value = oldAdminPass;
       return;
@@ -309,7 +314,7 @@ async function saveSettings(showNotice) {
   const saved = await saveStoreData.lastCloudSave;
   if (saved) {
     renderAll();
-    if (showNotice === true) alert("تم حفظ الإعدادات.");
+    if (showNotice === true) showToast("تم حفظ الإعدادات.", "success");
   }
 }
 
@@ -319,7 +324,7 @@ function updateOrderStatus(orderIndex, status) {
   order.status = status;
   order.isNew = false;
   store = saveStoreData(store);
-  if (sessionStorage.getItem("wesam_auth_local") !== "1") firebaseCloud.updateOrder(order).then(function (ok) {
+    if (safeGetSessionStorage("wesam_auth_local") !== "1") firebaseCloud.updateOrder(order).then(function (ok) {
     if (!ok) console.warn("Order status remains in the local cache until cloud access is restored.");
   });
   renderOrders();
@@ -331,7 +336,7 @@ function markOrdersViewed() {
     if (order.isNew === true) {
       order.isNew = false;
       changed = true;
-      if (sessionStorage.getItem("wesam_auth_local") !== "1") firebaseCloud.updateOrder(order);
+      if (safeGetSessionStorage("wesam_auth_local") !== "1") firebaseCloud.updateOrder(order);
     }
   });
   if (changed) store = saveStoreData(store);
@@ -362,7 +367,7 @@ window.addEventListener("storage", function (event) {
   renderAll();
 });
 
-firebaseCloud.setListeners(function (next) { store = next; if (sessionStorage.getItem("wesam_auth") === "1") renderAll(); },
+firebaseCloud.setListeners(function (next) { store = next; if (safeGetSessionStorage("wesam_auth") === "1") renderAll(); },
   function (next) { store = next; renderOrders(); });
 firebaseCloud.initialize();
-if (sessionStorage.getItem("wesam_auth") === "1") renderAll();
+if (safeGetSessionStorage("wesam_auth") === "1") renderAll();

@@ -74,7 +74,7 @@
           <input id="pImage" type="text" placeholder="رابط الصورة أو اختر ملفاً من جهازك" value="A.png" class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm outline-none" />
           <label for="pImageFile" class="relative inline-flex items-center justify-center overflow-hidden bg-zinc-800 hover:bg-zinc-700 text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer text-center">
             رفع صورة من الجهاز
-            <input id="pImageFile" type="file" accept="image/*" onchange="uploadLocalImage(event, 'pImage')" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+            <input id="pImageFile" type="file" accept="image/*" onchange="uploadLocalImage(event, 'pImage')" class="absolute inset-0 z-[5] h-full w-full cursor-pointer opacity-0" />
           </label>
         </div>
         <textarea id="pDesc" rows="2" placeholder="وصف المنتج ومكوناته..." class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none"></textarea>
@@ -102,7 +102,7 @@
           <input id="bImg" type="text" placeholder="صورة البنر (مثلاً A.png)" value="A.png" class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none" />
           <label for="bImageFile" class="relative inline-flex items-center justify-center overflow-hidden bg-zinc-800 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">
             اختر صورة
-            <input id="bImageFile" type="file" accept="image/*" onchange="uploadLocalImage(event, 'bImg')" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+            <input id="bImageFile" type="file" accept="image/*" onchange="uploadLocalImage(event, 'bImg')" class="absolute inset-0 z-[5] h-full w-full cursor-pointer opacity-0" />
           </label>
         </div>
         <button onclick="addBanner()" class="w-full gold-gradient text-black font-bold py-2.5 rounded-xl text-xs">إضافة بنر</button>
@@ -190,20 +190,20 @@
       }
       function enterLocal() {
         firebaseCloud.useLocalMode();
-        sessionStorage.setItem("wesam_auth", "1");
-        sessionStorage.setItem("wesam_auth_local", "1");
+        safeSetSessionStorage("wesam_auth", "1");
+        safeSetSessionStorage("wesam_auth_local", "1");
         openAdmin();
       }
       function enterCloud() {
         store.settings.adminPass = password;
-        sessionStorage.setItem("wesam_auth", "1");
-        sessionStorage.removeItem("wesam_auth_local");
+        safeSetSessionStorage("wesam_auth", "1");
+        safeRemoveSessionStorage("wesam_auth_local");
         openAdmin();
         firebaseCloud.saveStore(store).then(function (saved) { if (!saved) enterLocal(); });
       }
       if (password === localPassword) {
-        sessionStorage.setItem("wesam_auth", "1");
-        sessionStorage.removeItem("wesam_auth_local");
+        safeSetSessionStorage("wesam_auth", "1");
+        safeRemoveSessionStorage("wesam_auth_local");
         openAdmin();
         firebaseCloud.verifyAdminPassword(password).then(enterCloud).catch(function () { enterLocal(); });
         return;
@@ -214,7 +214,7 @@
       });
     }
 
-    function logout() { sessionStorage.removeItem("wesam_auth"); sessionStorage.removeItem("wesam_auth_local"); location.reload(); }
+    function logout() { safeRemoveSessionStorage("wesam_auth"); safeRemoveSessionStorage("wesam_auth_local"); location.reload(); }
 
     function openAdmin() {
       document.getElementById("loginScreen").classList.add("hidden");
@@ -222,11 +222,11 @@
       renderAll();
     }
 
-    if (sessionStorage.getItem("wesam_auth") === "1") {
-      if (sessionStorage.getItem("wesam_auth_local") === "1") { firebaseCloud.useLocalMode(); openAdmin(); }
+    if (safeGetSessionStorage("wesam_auth") === "1") {
+      if (safeGetSessionStorage("wesam_auth_local") === "1") { firebaseCloud.useLocalMode(); openAdmin(); }
       else firebaseCloud.verifyAdminPassword(store.settings.adminPass).then(openAdmin).catch(function () {
         firebaseCloud.useLocalMode();
-        sessionStorage.setItem("wesam_auth_local", "1");
+        safeSetSessionStorage("wesam_auth_local", "1");
         openAdmin();
       });
     }
@@ -311,7 +311,7 @@
         image: document.getElementById("pImage").value.trim() || "A.png",
         description: document.getElementById("pDesc").value.trim()
       };
-      if (!prod.name || !prod.price) return alert("يرجى إدخال اسم المنتج والسعر");
+      if (!prod.name || !prod.price) return showToast("يرجى إدخال اسم المنتج والسعر.", "error");
       if (id) {
         const idx = store.products.findIndex(x => x.id === Number(id));
         if (idx !== -1) store.products[idx] = prod;
@@ -323,7 +323,7 @@
       document.getElementById("pPrice").value = "";
       document.getElementById("pDesc").value = "";
       renderAll();
-      alert("تم حفظ المنتج بنجاح");
+      showToast("تم حفظ المنتج بنجاح.", "success");
     }
 
     function editProduct(id) {
@@ -367,8 +367,8 @@
       const title = document.getElementById("bTitle").value.trim();
       const subtitle = document.getElementById("bSub").value.trim();
       const image = document.getElementById("bImg").value.trim() || "A.png";
-      if (!title) return alert("اكتب عنوان البنر");
-      store.banners.push({ id: Date.now(), title, subtitle, image });
+      if (!title && !subtitle && image === "A.png") return showToast("اختر صورة أو أضف عنواناً للبنر.", "error");
+      store.banners.push({ id: Date.now(), title: title || "عرض جديد", subtitle, image });
       document.getElementById("bTitle").value = "";
       document.getElementById("bSub").value = "";
       saveStoreData(store);
@@ -394,7 +394,7 @@
         number: document.getElementById("setBankNum").value.trim()
       }];
       saveStoreData(store);
-      alert("تم حفظ الإعدادات بنجاح");
+      showToast("تم حفظ الإعدادات بنجاح.", "success");
     }
   </script>
   <script src="admin-controls.js"></script>

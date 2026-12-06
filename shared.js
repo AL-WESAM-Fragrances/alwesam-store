@@ -1,3 +1,81 @@
+window.__memoryStore = window.__memoryStore || Object.create(null);
+
+function safeGetStorage(key) {
+  try {
+    const value = window.localStorage.getItem(key);
+    if (value !== null) window.__memoryStore[key] = value;
+    if (value !== null) return value;
+  } catch (_) {}
+  return Object.prototype.hasOwnProperty.call(window.__memoryStore, key) ? window.__memoryStore[key] : null;
+}
+
+function safeSetStorage(key, value) {
+  const serialized = String(value);
+  window.__memoryStore[key] = serialized;
+  try { window.localStorage.setItem(key, serialized); return true; }
+  catch (_) { return false; }
+}
+
+function safeRemoveStorage(key) {
+  delete window.__memoryStore[key];
+  try { window.localStorage.removeItem(key); return true; }
+  catch (_) { return false; }
+}
+
+function safeGetSessionStorage(key) {
+  const memoryKey = "session:" + key;
+  try {
+    const value = window.sessionStorage.getItem(key);
+    if (value !== null) window.__memoryStore[memoryKey] = value;
+    if (value !== null) return value;
+  } catch (_) {}
+  return Object.prototype.hasOwnProperty.call(window.__memoryStore, memoryKey) ? window.__memoryStore[memoryKey] : null;
+}
+
+function safeSetSessionStorage(key, value) {
+  const memoryKey = "session:" + key;
+  window.__memoryStore[memoryKey] = String(value);
+  try { window.sessionStorage.setItem(key, String(value)); return true; }
+  catch (_) { return false; }
+}
+
+function safeRemoveSessionStorage(key) {
+  delete window.__memoryStore["session:" + key];
+  try { window.sessionStorage.removeItem(key); return true; }
+  catch (_) { return false; }
+}
+
+function showToast(message, type) {
+  let toast = document.getElementById("appToast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "appToast";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    document.body.appendChild(toast);
+  }
+  toast.textContent = String(message || "");
+  toast.dir = "auto";
+  toast.style.cssText = "position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;max-width:min(92vw,520px);padding:12px 18px;border:1px solid " +
+    (type === "error" ? "rgba(248,113,113,.55)" : "rgba(212,175,55,.5)") +
+    ";border-radius:14px;background:" + (type === "error" ? "#3b1115" : "#18150d") +
+    ";color:" + (type === "error" ? "#fecaca" : "#f5d98b") +
+    ";font:700 13px/1.6 Cairo,Tajawal,sans-serif;text-align:center;box-shadow:0 12px 35px #0009;opacity:1;transition:opacity .2s";
+  clearTimeout(window.__appToastTimer);
+  window.__appToastTimer = setTimeout(function () {
+    toast.style.opacity = "0";
+    setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 250);
+  }, 3000);
+}
+
+window.safeGetStorage = safeGetStorage;
+window.safeSetStorage = safeSetStorage;
+window.safeRemoveStorage = safeRemoveStorage;
+window.safeGetSessionStorage = safeGetSessionStorage;
+window.safeSetSessionStorage = safeSetSessionStorage;
+window.safeRemoveSessionStorage = safeRemoveSessionStorage;
+window.showToast = showToast;
+
 const DEFAULT_DATA = {
   settings: {
     storeName: "الوسام للعطور",
@@ -90,7 +168,7 @@ function normalizeStoreData(input) {
 }
 
 function getStoreData() {
-  const saved = localStorage.getItem("alwesam_store_v1");
+  const saved = safeGetStorage("alwesam_store_v1");
   let parsed = null;
   try {
     parsed = saved ? JSON.parse(saved) : null;
@@ -100,17 +178,16 @@ function getStoreData() {
   const normalized = normalizeStoreData(parsed);
   const serialized = JSON.stringify(normalized);
   if (!saved || saved !== serialized) {
-    try { localStorage.setItem("alwesam_store_v1", serialized); }
-    catch (error) { console.warn("تعذر ترحيل بيانات المتجر المحفوظة إلى الصيغة الجديدة.", error); }
+    safeSetStorage("alwesam_store_v1", serialized);
   }
   return normalized;
 }
 
 function saveStoreData(data) {
   const normalized = normalizeStoreData(data);
-  localStorage.setItem("alwesam_store_v1", JSON.stringify(normalized));
+  safeSetStorage("alwesam_store_v1", JSON.stringify(normalized));
   const adminSession = window.firebaseCloud &&
-    (window.firebaseCloud.isAdmin() || sessionStorage.getItem("wesam_auth") === "1");
+    (window.firebaseCloud.isAdmin() || safeGetSessionStorage("wesam_auth") === "1");
   if (adminSession) {
     const status = document.getElementById("cloudSaveStatus");
     if (status) {
@@ -119,6 +196,7 @@ function saveStoreData(data) {
       status.classList.add("text-amber-200");
     }
     saveStoreData.lastCloudSave = window.firebaseCloud.saveStore(normalized).then(function (ok) {
+      showToast(ok ? "تم الحفظ ونشر التحديث لجميع الزبائن." : "تعذر حفظ التحديث. حاول مجدداً.", ok ? "success" : "error");
       if (status) {
         status.textContent = ok ? "تم الحفظ ونشر التحديث لجميع الزبائن" : "تعذر حفظ التحديث الآن. يرجى المحاولة مجدداً.";
         status.classList.toggle("text-emerald-300", ok);
@@ -147,7 +225,7 @@ window.firebaseCloud = (function () {
     const copy = normalizeStoreData(data);
     delete copy.orders;
     delete copy.settings.adminPass;
-    return copy;
+    return JSON.parse(JSON.stringify(copy));
   }
   function listenOrders() {
     if (!owner || !onOrders || orderListenerStarted) return;
@@ -160,7 +238,7 @@ window.firebaseCloud = (function () {
         return { ...raw, cloudId: d.id, customer: raw.customerName || raw.customer,
           id: raw.id || d.id, date, orderCode: raw.orderNumber || raw.orderCode };
       }).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-      localStorage.setItem("alwesam_store_v1", JSON.stringify(normalizeStoreData(current)));
+      safeSetStorage("alwesam_store_v1", JSON.stringify(normalizeStoreData(current)));
       if (onOrders) onOrders(getStoreData());
     }, error => {
       orderListenerStarted = false;
@@ -190,7 +268,7 @@ window.firebaseCloud = (function () {
           const local = getStoreData(), cloud = snap.data();
           const merged = normalizeStoreData({ ...local, ...cloud, orders: local.orders,
             settings: { ...local.settings, ...(cloud.settings || {}), adminPass: local.settings.adminPass } });
-          localStorage.setItem("alwesam_store_v1", JSON.stringify(merged));
+          safeSetStorage("alwesam_store_v1", JSON.stringify(merged));
           if (onStore) onStore(merged);
         }, error => console.warn("Firestore store listener:", error.code || error.message));
       }
@@ -212,7 +290,7 @@ window.firebaseCloud = (function () {
         const local = getStoreData(), cloud = snap.data();
         const merged = normalizeStoreData({ ...local, ...cloud, orders: local.orders,
           settings: { ...local.settings, ...(cloud.settings || {}), adminPass: local.settings.adminPass } });
-        localStorage.setItem("alwesam_store_v1", JSON.stringify(merged));
+        safeSetStorage("alwesam_store_v1", JSON.stringify(merged));
         if (onStore) onStore(merged);
       }).catch(error => console.warn("Firestore store refresh:", error.code || error.message));
       authReady.then(listenOrders).catch(error => console.warn("Firebase authentication is still unavailable:", error.code || error.message));
@@ -267,7 +345,7 @@ window.firebaseCloud = (function () {
     },
     async saveStore(data) {
       if (!owner) return false;
-      const payload = publicStore(data);
+      const payload = JSON.parse(JSON.stringify(publicStore(data)));
       storeWriteQueue = storeWriteQueue.catch(function () {}).then(function () {
         return authReady.then(function () { return api.setDoc(cloudStoreRef(), payload, { merge: true }); });
       });
