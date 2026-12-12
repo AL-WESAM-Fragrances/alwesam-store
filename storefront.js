@@ -108,7 +108,8 @@ function goToBanner(index, direction) {
 }
 
 function renderCategories() {
-  const categories = ["الكل"].concat(store.categories || []);
+  const defaultCategories = ["ساعات رجالية", "ساعات نسائية", "ساعات إسلامية", "أطقم وهدايا"];
+  const categories = ["الكل"].concat(Array.isArray(store.categories) && store.categories.length ? store.categories : defaultCategories);
   document.getElementById("categoryTabs").innerHTML = categories.map(function (category) {
     return '<button type="button" data-category="' + escapeHtml(category) + '" class="px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition ' +
       (activeCategory === category ? 'gold-gradient text-black shadow-md' : 'bg-zinc-900 text-zinc-300 border border-zinc-800') + '">' + escapeHtml(category) + '</button>';
@@ -185,9 +186,9 @@ function openProductModal(id) {
   document.getElementById("modalImg").src = product.image;
   document.getElementById("modalBadge").textContent = product.category + " • " + product.gender;
   document.getElementById("modalTitle").textContent = product.name;
-  document.getElementById("modalSize").textContent = "الحجم: " + (product.size || "قياسي") + " | المتوفر: " + product.stock;
+  document.getElementById("modalSize").textContent = "الموديل / المقاس: " + (product.size || "قياسي") + " | المتوفر: " + product.stock;
   document.getElementById("modalPrice").textContent = Number(product.price).toLocaleString() + " ر.ي";
-  document.getElementById("modalDesc").textContent = product.description || "منتج أصلي فاخر من تشكيلة المتجر.";
+  document.getElementById("modalDesc").textContent = product.description || "ساعة أنيقة بمواصفات مختارة من GOLD STORE.";
   document.getElementById("modalAddBtn").onclick = function () { addToCart(product.id); closeProductModal(); };
   document.getElementById("modalWaBtn").onclick = function () { openProductWhatsApp(product); };
   document.getElementById("productModal").classList.remove("hidden");

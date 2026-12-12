@@ -78,8 +78,8 @@ window.showToast = showToast;
 
 const DEFAULT_DATA = {
   settings: {
-    storeName: "جولد ستور للساعات",
-    storeTagline: "GOLD STORE | أناقة الساعات الفاخرة",
+    storeName: "GOLD STORE",
+    storeTagline: "فخامة الساعات الرجالية والنسائية والأطقم الفاخرة",
     logo: "",
     whatsapp: "967781858622",
     adminPass: "Wesam@2026",
@@ -87,7 +87,7 @@ const DEFAULT_DATA = {
     backgroundImage: "",
     accentColor: "#D4AF37",
     marqueeEnabled: true,
-    marqueeText: "✨ عطور أصلية بضمان الثبات • 🚚 توصيل سريع لجميع المحافظات • 💳 الدفع عند الاستلام أو عبر التحويل البنكي",
+    marqueeText: "⌚ تشكيلة ساعات رجالية ونسائية • 🎁 أطقم وهدايا فاخرة • 🚚 توصيل موثوق",
     codEnabled: true,
     bankEnabled: true,
     orderMode: "both",
@@ -95,35 +95,35 @@ const DEFAULT_DATA = {
     freeShippingThreshold: 20000,
     trackingEnabled: true,
     bankAccounts: [
-      { id: 1, bank: "بنك العمقي / الكريمي", name: "جولد ستور للساعات", number: "123456789" }
+      { id: 1, bank: "بنك العمقي / الكريمي", name: "متجر جولد ستور للساعات", number: "123456789" }
     ]
   },
   banners: [
-    { id: 1, title: "تشكيلة جولد ستور للساعات", subtitle: "أناقة فاخرة لكل الأوقات", image: "A.png" }
+    { id: 1, title: "تشكيلة ساعات GOLD STORE", subtitle: "فخامة الساعات الرجالية والنسائية والأطقم الفاخرة", image: "A.png" }
   ],
-  categories: ["عطور", "بخور", "دهن عود", "إكسسوارات"],
+  categories: ["ساعات رجالية", "ساعات نسائية", "ساعات إسلامية", "أطقم وهدايا", "إكسسوارات"],
   products: [
     {
       id: 101,
-      name: "عطر جولد ستور الملكي الخاص",
+      name: "ساعة جولد ستور الكلاسيكية",
       price: 15000,
-      size: "100 مل",
+      size: "42 مم - ستيل",
       stock: 5,
-      category: "عطور",
-      gender: "للجنسين",
+      category: "ساعات رجالية",
+      gender: "رجالي",
       image: "A.png",
-      description: "مزيج فاخر من العود الكمبودي المعتق مع لمسات العنبر والزعفران الفاخر، ثبات يدوم لأكثر من 24 ساعة."
+      description: "ساعة أنيقة بهيكل ستيل مقاوم، ميناء واضح، وحركة دقيقة مع ضمان المتجر."
     },
     {
       id: 102,
-      name: "بخور ملكي فاخر",
+      name: "ساعة جولد ستور النسائية",
       price: 8500,
-      size: "50 جرام",
+      size: "36 مم - ستيل",
       stock: 8,
-      category: "بخور",
-      gender: "للجنسين",
+      category: "ساعات نسائية",
+      gender: "نسائي",
       image: "A.png",
-      description: "دقة عود مشبعة بأجود الزيوت العطرية الشرقية لتعطير المجالس والمناسبات الخاصة."
+      description: "تصميم أنيق وخفيف بسوار ستيل وميناء عملي يناسب الإطلالات اليومية والمناسبات."
     }
   ],
   orders: []

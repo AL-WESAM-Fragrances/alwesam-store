@@ -166,6 +166,7 @@ function renderAll() {
 
   const s = store.settings;
   document.getElementById("setStoreName").value = s.storeName || "";
+  document.getElementById("setStoreTagline").value = s.storeTagline || "فخامة الساعات الرجالية والنسائية والأطقم الفاخرة";
   document.getElementById("setWhatsapp").value = s.whatsapp || "";
   document.getElementById("setMarquee").value = s.marqueeText || "";
   document.getElementById("setBgColor").value = s.bgColor || "#09090b";
@@ -326,6 +327,7 @@ async function deleteBankAccount(id) {
 async function saveSettings(showNotice) {
   const s = store.settings;
   s.storeName = document.getElementById("setStoreName").value.trim() || s.storeName;
+  s.storeTagline = document.getElementById("setStoreTagline").value.trim() || "فخامة الساعات الرجالية والنسائية والأطقم الفاخرة";
   s.whatsapp = document.getElementById("setWhatsapp").value.trim();
   s.marqueeText = document.getElementById("setMarquee").value.trim();
   s.bgColor = document.getElementById("setBgColor").value || "#09090b";

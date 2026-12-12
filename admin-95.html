@@ -7,8 +7,8 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>لوحة الإدارة | GOLD STORE</title>
-  <script src="https://cdn.tailwindcss.com?v=20261212-logo"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap&v=20261212-logo" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com?v=20261212-watches"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap&v=20261212-watches" rel="stylesheet">
   <style>
     body { font-family: 'Cairo', sans-serif; background-color: #09090b; color: #f4f4f5; }
     .gold-gradient { background: linear-gradient(135deg, #F3E5AB 0%, #D4AF37 50%, #AA771C 100%); }
@@ -64,7 +64,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
           <input id="pName" type="text" placeholder="اسم المنتج *" class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 outline-none" />
           <input id="pPrice" type="number" placeholder="السعر بالريال اليمني *" class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 outline-none" />
-          <input id="pSize" type="text" placeholder="الحجم (مثلاً: 100 مل)" class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 outline-none" />
+          <input id="pSize" type="text" placeholder="الموديل / المقاس (مثلاً: 42 مم - ستيل)" class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 outline-none" />
           <input id="pStock" type="number" placeholder="الكمية المتوفرة" value="10" class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 outline-none" />
           <select id="pCategory" class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 outline-none"></select>
           <select id="pGender" class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 outline-none">
@@ -81,7 +81,7 @@
           <input id="productImageInput" type="file" accept="image/*,.png,.jpg,.jpeg,.webp" style="display:none" onchange="uploadLocalImage(event, 'pImage')" />
         </div>
         <img id="pImagePreview" alt="معاينة صورة المنتج" class="hidden h-20 w-20 rounded-xl border border-amber-500/25 bg-black object-contain" />
-        <textarea id="pDesc" rows="2" placeholder="وصف المنتج ومكوناته..." class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none"></textarea>
+        <textarea id="pDesc" rows="2" placeholder="وصف الساعة ومواصفاتها (نوع الحركة، مقاومة الماء، الضمان...)" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none"></textarea>
         <button onclick="saveProduct()" class="w-full gold-gradient text-black font-extrabold py-3 rounded-xl text-sm">حفظ المنتج</button>
       </div>
 
@@ -134,6 +134,8 @@
       </div>
       <label class="block text-xs text-zinc-400">اسم المتجر</label>
       <input id="setStoreName" type="text" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm outline-none" />
+      <label class="block text-xs text-zinc-400">وصف المتجر</label>
+      <input id="setStoreTagline" type="text" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm outline-none" />
       <label class="block text-xs text-zinc-400">رقم واتساب استقبال الطلبات (مع رمز الدولة دون +)</label>
       <input id="setWhatsapp" type="text" placeholder="967781858622" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm outline-none" />
 
@@ -198,8 +200,8 @@
       <img id="receiptFullImage" class="receipt-full rounded-xl border border-amber-500/30" alt="سند التحويل" onclick="toggleReceiptZoom()" />
     </div>
   </div>
-  <script src="config.js?v=20261212-logo"></script>
-  <script src="shared.js?v=20261212-logo"></script>
+  <script src="config.js?v=20261212-watches"></script>
+  <script src="shared.js?v=20261212-watches"></script>
   <script>
     const localAdminPassword = getStoreData().settings.adminPass;
     let store = cloneDefaultData();
@@ -315,7 +317,8 @@
         </div>
       `).join("") : `<div class="text-center py-10 text-zinc-500 text-sm">لا توجد طلبات مسجلة بعد</div>`;
 
-      document.getElementById("setStoreName").value = store.settings.storeName;
+      document.getElementById("setStoreName").value = store.settings.storeName || "GOLD STORE";
+      document.getElementById("setStoreTagline").value = store.settings.storeTagline || "فخامة الساعات الرجالية والنسائية والأطقم الفاخرة";
       document.getElementById("setWhatsapp").value = store.settings.whatsapp;
       document.getElementById("setMarquee").value = store.settings.marqueeText;
       document.getElementById("setBgColor").value = store.settings.bgColor;
@@ -410,7 +413,8 @@
     }
 
     function saveSettings() {
-      store.settings.storeName = document.getElementById("setStoreName").value.trim();
+      store.settings.storeName = document.getElementById("setStoreName").value.trim() || "GOLD STORE";
+      store.settings.storeTagline = document.getElementById("setStoreTagline").value.trim() || "فخامة الساعات الرجالية والنسائية والأطقم الفاخرة";
       store.settings.whatsapp = document.getElementById("setWhatsapp").value.trim();
       store.settings.marqueeText = document.getElementById("setMarquee").value.trim();
       store.settings.bgColor = document.getElementById("setBgColor").value;
@@ -425,6 +429,6 @@
       showToast("تم حفظ الإعدادات بنجاح.", "success");
     }
   </script>
-  <script src="admin-controls.js?v=20261212-logo"></script>
+  <script src="admin-controls.js?v=20261212-watches"></script>
 </body>
 </html>
