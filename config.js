@@ -12,7 +12,7 @@
   window.FIREBASE_CONFIG = firebaseConfig;
 })();
 window.STORE_DEFAULTS = {
-  name: "الوسام للعطور",
+  name: "جولد ستور للساعات",
   whatsapp: "967700000000",
   bank: "بنك الكريمي | رقم الحساب: 0000000000",
   password: "wesam123",

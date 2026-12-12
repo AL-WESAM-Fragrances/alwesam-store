@@ -78,8 +78,8 @@ window.showToast = showToast;
 
 const DEFAULT_DATA = {
   settings: {
-    storeName: "الوسام للعطور",
-    storeTagline: "فخامة العود والعطور الشرقية والفرنسية",
+    storeName: "جولد ستور للساعات",
+    storeTagline: "GOLD STORE | أناقة الساعات الفاخرة",
     whatsapp: "967781858622",
     adminPass: "Wesam@2026",
     bgColor: "#09090b",
@@ -93,17 +93,17 @@ const DEFAULT_DATA = {
     freeShippingThreshold: 20000,
     trackingEnabled: true,
     bankAccounts: [
-      { id: 1, bank: "بنك العمقي / الكريمي", name: "متجر الوسام للعطور", number: "123456789" }
+      { id: 1, bank: "بنك العمقي / الكريمي", name: "جولد ستور للساعات", number: "123456789" }
     ]
   },
   banners: [
-    { id: 1, title: "تشكيلة الوسام الملكية", subtitle: "خصومات حصرية على أفخم العطور الشرقية", image: "A.png" }
+    { id: 1, title: "تشكيلة جولد ستور للساعات", subtitle: "أناقة فاخرة لكل الأوقات", image: "A.png" }
   ],
   categories: ["عطور", "بخور", "دهن عود", "إكسسوارات"],
   products: [
     {
       id: 101,
-      name: "عطر الوسام الملكي الخاص",
+      name: "عطر جولد ستور الملكي الخاص",
       price: 15000,
       size: "100 مل",
       stock: 5,
