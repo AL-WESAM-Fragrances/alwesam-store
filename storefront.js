@@ -35,6 +35,11 @@ function init() {
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.setAttribute("content", themeColor);
   document.getElementById("storeTitle").textContent = settings().storeName;
+  const logo = document.getElementById("storeLogo");
+  if (logo) {
+    logo.onerror = function () { this.onerror = null; this.src = "gold-store-logo.svg"; };
+    logo.src = settings().logo || "gold-store-logo.svg";
+  }
   document.getElementById("storeSubtitle").textContent = settings().storeTagline;
   document.getElementById("marqueeBar").textContent = settings().marqueeText;
   document.getElementById("marqueeWrap").classList.toggle("hidden", !settings().marqueeEnabled);

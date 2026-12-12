@@ -1,6 +1,8 @@
 const ORDER_STATUSES = ["قيد المراجعة", "تم تأكيد الدفع", "جاري التوصيل", "مكتمل", "ملغي"];
 
-function compressAdminImage(file) {
+function compressAdminImage(file, maxEdge, maxBytes) {
+  const edgeLimit = Number(maxEdge) || 720;
+  const byteLimit = Number(maxBytes) || 40 * 1024;
   return new Promise(function (resolve, reject) {
     if (!file || (file.type && !file.type.startsWith("image/"))) return reject(new Error("invalid"));
     const reader = new FileReader();
@@ -9,7 +11,7 @@ function compressAdminImage(file) {
       const image = new Image();
       image.onerror = function () { reject(new Error("image")); };
       image.onload = function () {
-        let scale = Math.min(1, 720 / Math.max(image.width, image.height));
+        let scale = Math.min(1, edgeLimit / Math.max(image.width, image.height));
         for (let attempt = 0; attempt < 16; attempt++) {
           const canvas = document.createElement("canvas");
           canvas.width = Math.max(1, Math.round(image.width * scale));
@@ -18,7 +20,7 @@ function compressAdminImage(file) {
           if (!context) return reject(new Error("canvas"));
           context.drawImage(image, 0, 0, canvas.width, canvas.height);
           const data = canvas.toDataURL("image/jpeg", 0.6);
-          if (data.length <= 40 * 1024) return resolve(data);
+          if (data.length <= byteLimit) return resolve(data);
           scale *= 0.78;
         }
         reject(new Error("large"));
@@ -33,12 +35,15 @@ async function uploadLocalImage(event, targetId) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   try {
-    const data = await compressAdminImage(file);
+    const data = targetId === "storeLogo"
+      ? await compressAdminImage(file, 250, 40 * 1024)
+      : await compressAdminImage(file);
     document.getElementById(targetId).value = data;
     const previewId = {
       pImage: "pImagePreview",
       bImg: "bImagePreview",
-      storeBackgroundImage: "storeBackgroundPreview"
+      storeBackgroundImage: "storeBackgroundPreview",
+      storeLogo: "storeLogoPreview"
     }[targetId];
     const preview = previewId ? document.getElementById(previewId) : null;
     if (preview) {
@@ -164,6 +169,14 @@ function renderAll() {
   document.getElementById("setWhatsapp").value = s.whatsapp || "";
   document.getElementById("setMarquee").value = s.marqueeText || "";
   document.getElementById("setBgColor").value = s.bgColor || "#09090b";
+  const logoInput = document.getElementById("storeLogo");
+  const logoPreview = document.getElementById("storeLogoPreview");
+  const logoSrc = s.logo || "gold-store-logo.svg";
+  if (logoInput) logoInput.value = s.logo || "";
+  if (logoPreview) {
+    logoPreview.src = logoSrc;
+    logoPreview.classList.remove("hidden");
+  }
   const backgroundImage = s.backgroundImage || "";
   const backgroundImageInput = document.getElementById("storeBackgroundImage");
   const backgroundPreview = document.getElementById("storeBackgroundPreview");
@@ -317,6 +330,7 @@ async function saveSettings(showNotice) {
   s.marqueeText = document.getElementById("setMarquee").value.trim();
   s.bgColor = document.getElementById("setBgColor").value || "#09090b";
   s.backgroundImage = document.getElementById("storeBackgroundImage")?.value || "";
+  s.logo = document.getElementById("storeLogo")?.value || "";
   const oldAdminPass = s.adminPass;
   const nextAdminPass = document.getElementById("setAdminPass").value.trim() || oldAdminPass;
   if (nextAdminPass !== oldAdminPass) {
@@ -340,6 +354,17 @@ async function saveSettings(showNotice) {
   if (saved) {
     renderAll();
     if (showNotice === true) showToast("تم حفظ الإعدادات.", "success");
+  }
+}
+
+async function restoreDefaultStoreLogo() {
+  const input = document.getElementById("storeLogo");
+  if (input) input.value = "";
+  store.settings.logo = "";
+  store = saveStoreData(store);
+  if (await saveStoreData.lastCloudSave) {
+    renderAll();
+    showToast("تمت استعادة شعار GOLD STORE الافتراضي.", "success");
   }
 }
 

@@ -80,6 +80,7 @@ const DEFAULT_DATA = {
   settings: {
     storeName: "جولد ستور للساعات",
     storeTagline: "GOLD STORE | أناقة الساعات الفاخرة",
+    logo: "",
     whatsapp: "967781858622",
     adminPass: "Wesam@2026",
     bgColor: "#09090b",

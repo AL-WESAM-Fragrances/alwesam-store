@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" role="img" aria-labelledby="title">
+  <title id="title">GOLD STORE</title>
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8e8a8"/>
+      <stop offset=".48" stop-color="#d4af37"/>
+      <stop offset="1" stop-color="#9b701b"/>
+    </linearGradient>
+    <radialGradient id="shade" cx=".35" cy=".25" r=".9">
+      <stop offset="0" stop-color="#242116"/>
+      <stop offset="1" stop-color="#09090b"/>
+    </radialGradient>
+  </defs>
+  <circle cx="250" cy="250" r="239" fill="url(#shade)" stroke="url(#gold)" stroke-width="8"/>
+  <circle cx="250" cy="205" r="102" fill="none" stroke="url(#gold)" stroke-width="14"/>
+  <path d="M220 77h60l13 31h-86zm-13 225h86l-13 37h-60z" fill="url(#gold)"/>
+  <path d="M250 132v73l48 35" fill="none" stroke="url(#gold)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="250" cy="205" r="9" fill="#f8e8a8"/>
+  <path d="M183 205h13m108 0h13m-67-67v13m0 108v13" stroke="#d4af37" stroke-width="6" stroke-linecap="round"/>
+  <text x="250" y="386" text-anchor="middle" fill="url(#gold)" font-family="Arial, sans-serif" font-size="45" font-weight="700" letter-spacing="4">GOLD</text>
+  <text x="250" y="430" text-anchor="middle" fill="#f2dda0" font-family="Arial, sans-serif" font-size="23" font-weight="600" letter-spacing="8">STORE</text>
+</svg>
