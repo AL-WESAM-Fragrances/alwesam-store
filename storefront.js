@@ -22,6 +22,16 @@ function escapeHtml(value) {
 function init() {
   const themeColor = settings().bgColor || "#09090b";
   document.body.style.backgroundColor = themeColor;
+  const configuredBackground = String(settings().backgroundImage || "");
+  const safeBackground = /^data:image\/(?:jpeg|png|webp|gif);base64,[a-z0-9+/=]+$/i.test(configuredBackground)
+    ? configuredBackground : "";
+  document.body.style.backgroundImage = safeBackground
+    ? 'linear-gradient(rgba(9,9,11,.68), rgba(9,9,11,.78)), url("' + safeBackground + '")'
+    : "none";
+  document.body.style.backgroundSize = "cover";
+  document.body.style.backgroundPosition = "center";
+  document.body.style.backgroundAttachment = "fixed";
+  document.body.style.backgroundRepeat = "no-repeat";
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.setAttribute("content", themeColor);
   document.getElementById("storeTitle").textContent = settings().storeName;

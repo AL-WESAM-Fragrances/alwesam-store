@@ -7,8 +7,8 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>لوحة الإدارة | GOLD STORE</title>
-  <script src="https://cdn.tailwindcss.com?v=20261212"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap&v=20261212" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com?v=20261212-bg"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap&v=20261212-bg" rel="stylesheet">
   <style>
     body { font-family: 'Cairo', sans-serif; background-color: #09090b; color: #f4f4f5; }
     .gold-gradient { background: linear-gradient(135deg, #F3E5AB 0%, #D4AF37 50%, #AA771C 100%); }
@@ -165,6 +165,17 @@
 
       <label class="block text-xs text-zinc-400">لون خلفية المتجر</label>
       <input id="setBgColor" type="color" onchange="saveSettings()" class="w-full h-10 bg-zinc-950 border border-zinc-800 rounded-xl cursor-pointer" />
+      <div class="rounded-2xl border border-amber-500/20 bg-zinc-950 p-3 space-y-3">
+        <h4 class="text-xs font-bold text-amber-300">صورة خلفية المتجر</h4>
+        <p class="text-[11px] leading-5 text-zinc-400">اختر صورة خفيفة للخلفية. ستُضغط تلقائياً قبل حفظ الإعدادات.</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="storeBackgroundInput" class="inline-flex items-center justify-center rounded-xl bg-zinc-800 px-4 py-2.5 text-xs font-bold text-zinc-100 cursor-pointer">اختيار صورة الخلفية</label>
+          <input id="storeBackgroundInput" type="file" accept="image/*" style="display:none" onchange="uploadLocalImage(event, 'storeBackgroundImage')" />
+          <input id="storeBackgroundImage" type="hidden" value="" />
+          <button type="button" onclick="removeStoreBackground()" class="rounded-xl border border-red-500/30 bg-red-950/50 px-3 py-2.5 text-xs font-bold text-red-200">إزالة صورة الخلفية</button>
+        </div>
+        <img id="storeBackgroundPreview" alt="معاينة صورة خلفية المتجر" class="hidden max-h-32 w-full rounded-xl border border-amber-500/25 bg-black object-cover sm:w-56" />
+      </div>
       <label class="block text-xs text-zinc-400">تغيير كلمة مرور لوحة الإدارة</label>
       <input id="setAdminPass" type="password" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm outline-none" />
       <button onclick="saveSettings(true)" class="w-full gold-gradient text-black font-extrabold py-3 rounded-xl text-sm">حفظ الإعدادات</button>
@@ -177,8 +188,8 @@
       <img id="receiptFullImage" class="receipt-full rounded-xl border border-amber-500/30" alt="سند التحويل" onclick="toggleReceiptZoom()" />
     </div>
   </div>
-  <script src="config.js?v=20261212"></script>
-  <script src="shared.js?v=20261212"></script>
+  <script src="config.js?v=20261212-bg"></script>
+  <script src="shared.js?v=20261212-bg"></script>
   <script>
     const localAdminPassword = getStoreData().settings.adminPass;
     let store = cloneDefaultData();
@@ -404,6 +415,6 @@
       showToast("تم حفظ الإعدادات بنجاح.", "success");
     }
   </script>
-  <script src="admin-controls.js?v=20261212"></script>
+  <script src="admin-controls.js?v=20261212-bg"></script>
 </body>
 </html>

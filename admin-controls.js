@@ -35,7 +35,12 @@ async function uploadLocalImage(event, targetId) {
   try {
     const data = await compressAdminImage(file);
     document.getElementById(targetId).value = data;
-    const preview = document.getElementById(targetId === "pImage" ? "pImagePreview" : "bImagePreview");
+    const previewId = {
+      pImage: "pImagePreview",
+      bImg: "bImagePreview",
+      storeBackgroundImage: "storeBackgroundPreview"
+    }[targetId];
+    const preview = previewId ? document.getElementById(previewId) : null;
     if (preview) {
       preview.src = data;
       preview.classList.remove("hidden");
@@ -159,6 +164,19 @@ function renderAll() {
   document.getElementById("setWhatsapp").value = s.whatsapp || "";
   document.getElementById("setMarquee").value = s.marqueeText || "";
   document.getElementById("setBgColor").value = s.bgColor || "#09090b";
+  const backgroundImage = s.backgroundImage || "";
+  const backgroundImageInput = document.getElementById("storeBackgroundImage");
+  const backgroundPreview = document.getElementById("storeBackgroundPreview");
+  if (backgroundImageInput) backgroundImageInput.value = backgroundImage;
+  if (backgroundPreview) {
+    if (backgroundImage) {
+      backgroundPreview.src = backgroundImage;
+      backgroundPreview.classList.remove("hidden");
+    } else {
+      backgroundPreview.removeAttribute("src");
+      backgroundPreview.classList.add("hidden");
+    }
+  }
   document.getElementById("setAdminPass").value = s.adminPass || "";
   document.getElementById("setCodEnabled").checked = s.codEnabled !== false;
   document.getElementById("setBankEnabled").checked = s.bankEnabled !== false;
@@ -298,6 +316,7 @@ async function saveSettings(showNotice) {
   s.whatsapp = document.getElementById("setWhatsapp").value.trim();
   s.marqueeText = document.getElementById("setMarquee").value.trim();
   s.bgColor = document.getElementById("setBgColor").value || "#09090b";
+  s.backgroundImage = document.getElementById("storeBackgroundImage")?.value || "";
   const oldAdminPass = s.adminPass;
   const nextAdminPass = document.getElementById("setAdminPass").value.trim() || oldAdminPass;
   if (nextAdminPass !== oldAdminPass) {
@@ -321,6 +340,17 @@ async function saveSettings(showNotice) {
   if (saved) {
     renderAll();
     if (showNotice === true) showToast("تم حفظ الإعدادات.", "success");
+  }
+}
+
+async function removeStoreBackground() {
+  const input = document.getElementById("storeBackgroundImage");
+  if (input) input.value = "";
+  store.settings.backgroundImage = "";
+  store = saveStoreData(store);
+  if (await saveStoreData.lastCloudSave) {
+    renderAll();
+    showToast("تمت إزالة صورة الخلفية.", "success");
   }
 }
 

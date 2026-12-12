@@ -83,6 +83,7 @@ const DEFAULT_DATA = {
     whatsapp: "967781858622",
     adminPass: "Wesam@2026",
     bgColor: "#09090b",
+    backgroundImage: "",
     accentColor: "#D4AF37",
     marqueeEnabled: true,
     marqueeText: "✨ عطور أصلية بضمان الثبات • 🚚 توصيل سريع لجميع المحافظات • 💳 الدفع عند الاستلام أو عبر التحويل البنكي",
@@ -136,6 +137,7 @@ function normalizeStoreData(input) {
   const saved = input && typeof input === "object" ? input : {};
   const result = { ...base, ...saved };
   result.settings = { ...base.settings, ...(saved.settings || {}) };
+  if (typeof result.settings.backgroundImage !== "string") result.settings.backgroundImage = "";
   if (!Array.isArray(result.settings.bankAccounts)) result.settings.bankAccounts = base.settings.bankAccounts;
   if (!Array.isArray(result.banners)) result.banners = base.banners;
   if (!Array.isArray(result.categories)) result.categories = base.categories;
